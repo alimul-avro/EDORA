@@ -99,66 +99,72 @@ class _EdoraDataGridState<T> extends State<EdoraDataGrid<T>> {
 
     final isNarrow = MediaQuery.sizeOf(context).width < 720;
     if (isNarrow) {
-      return Column(
-        children: <Widget>[
-          for (final row in rows)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Material(
-                color: tokens.surface,
-                borderRadius: BorderRadius.circular(12),
-                child: InkWell(
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final cards = <Widget>[
+            for (final row in rows)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Material(
+                  color: tokens.surface,
                   borderRadius: BorderRadius.circular(12),
-                  onTap: widget.onTap == null ? null : () => widget.onTap!(row),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: tokens.border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Row(
-                          children: <Widget>[
-                            Expanded(child: _cellWidget(widget.columns.first, row, isPrimary: true)),
-                            if (widget.rowActions != null) ...widget.rowActions!(row),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 14,
-                          runSpacing: 4,
-                          children: <Widget>[
-                            for (final column in widget.columns.skip(1))
-                              InkWell(
-                                onTap: widget.onTap == null ? null : () => widget.onTap!(row),
-                                child: SizedBox(
-                                  width: 140,
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: <Widget>[
-                                      Text(
-                                        column.label,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .labelSmall
-                                            ?.copyWith(color: tokens.mutedText, fontSize: 10),
-                                      ),
-                                      _cellWidget(column, row),
-                                    ],
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: widget.onTap == null ? null : () => widget.onTap!(row),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: tokens.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Row(
+                            children: <Widget>[
+                              Expanded(child: _cellWidget(widget.columns.first, row, isPrimary: true)),
+                              if (widget.rowActions != null) ...widget.rowActions!(row),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 14,
+                            runSpacing: 4,
+                            children: <Widget>[
+                              for (final column in widget.columns.skip(1))
+                                InkWell(
+                                  onTap: widget.onTap == null ? null : () => widget.onTap!(row),
+                                  child: SizedBox(
+                                    width: 140,
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: <Widget>[
+                                        Text(
+                                          column.label,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelSmall
+                                              ?.copyWith(color: tokens.mutedText, fontSize: 10),
+                                        ),
+                                        _cellWidget(column, row),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                          ],
-                        ),
-                      ],
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ];
+          if (constraints.hasBoundedHeight) {
+            return ListView(children: cards);
+          }
+          return Column(children: cards);
+        },
       );
     }
 

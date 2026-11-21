@@ -3,12 +3,15 @@ import 'dart:typed_data';
 import 'package:edora/core/constants/app_constants.dart';
 import 'package:edora/core/database/app_database.dart';
 import 'package:edora/core/database/migrations.dart';
+import 'package:edora/core/database/seed.dart';
 import 'package:edora/core/security/permissions.dart';
 import 'package:edora/core/services/audit_service.dart';
 import 'package:edora/core/services/backup_service.dart';
+import 'package:edora/core/services/settings_service.dart';
 import 'package:edora/core/utils/app_exceptions.dart';
 import 'package:edora/features/academics/data/academics_repository.dart';
 import 'package:edora/features/attendance/data/attendance_repository.dart';
+import 'package:edora/features/authentication/data/auth_repository.dart';
 import 'package:edora/features/examinations/data/examinations_repository.dart';
 import 'package:edora/features/fees/data/fees_repository.dart';
 import 'package:edora/features/results/data/results_repository.dart';
@@ -408,6 +411,31 @@ void main() {
         () => BackupArchive.parse(Uint8List.fromList(<int>[0, 1, 2, 3, 4])),
         throwsA(isA<BackupException>()),
       );
+    });
+  });
+
+  group('authentication lifecycle', () {
+    test('first-run setup, sign-out without deadlock, and sign-in persist cleanly', () async {
+      await SeedData.ensure(db.db);
+      final settings = SettingsRepository(db);
+      final auth = AuthRepository(db, AuditService(db), settings, hashIterations: 100);
+      expect(await auth.needsSetup, isTrue);
+
+      final ctx = await auth.completeFirstRun(
+        username: 'admin',
+        password: 'Password1',
+        fullName: 'Head Admin',
+        schoolName: 'Test School',
+      );
+      expect(await auth.needsSetup, isFalse);
+      expect((await auth.restoreSession())?.username, 'admin');
+
+      await auth.signOut(ctx);
+      expect(await auth.restoreSession(), isNull);
+
+      final signedIn = await auth.signIn(username: 'admin', password: 'Password1');
+      expect(signedIn.username, 'admin');
+      expect((await auth.restoreSession())?.userId, signedIn.userId);
     });
   });
 }

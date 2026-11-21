@@ -221,7 +221,11 @@ class SettingsRepository {
     await put(_db.db, key, value);
   }
 
+  Future<void> clear(DatabaseExecutor executor, String key) async {
+    await executor.delete('app_settings', where: 'key = ?', whereArgs: <Object?>[key]);
+  }
+
   Future<void> clearValue(String key) async {
-    await _db.db.delete('app_settings', where: 'key = ?', whereArgs: <Object?>[key]);
+    await clear(_db.db, key);
   }
 }

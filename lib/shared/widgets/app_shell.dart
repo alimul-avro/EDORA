@@ -395,12 +395,15 @@ class _TopBar extends ConsumerWidget {
     final narrow = MediaQuery.sizeOf(context).width < 900;
 
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 18, vertical: 10),
       decoration: BoxDecoration(
         color: tokens.surface,
         border: Border(bottom: BorderSide(color: tokens.border)),
       ),
-      child: Row(
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 18, vertical: 10),
+          child: Row(
         children: <Widget>[
           if (narrow) ...<Widget>[
             const EdoraLogo(size: 26, variant: EdoraLogoVariant.symbol),
@@ -528,6 +531,8 @@ class _TopBar extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+      ),
       ),
     );
   }

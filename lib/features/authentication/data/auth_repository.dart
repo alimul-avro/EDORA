@@ -113,7 +113,7 @@ class AuthRepository {
 
   Future<void> signOut(AuthContext actor) async {
     await _db.transaction((txn) async {
-      await _settings.clearValue(SettingKeys.currentUserId);
+      await _settings.clear(txn, SettingKeys.currentUserId);
       await _audit.log(txn, actor: actor, action: 'logout', entity: 'user', entityId: actor.userId);
     });
   }

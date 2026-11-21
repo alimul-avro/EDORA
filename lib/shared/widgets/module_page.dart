@@ -27,40 +27,47 @@ class ModulePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final narrow = MediaQuery.sizeOf(context).width < 720;
+    final titleColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          title,
+          style: (narrow
+                  ? Theme.of(context).textTheme.titleLarge
+                  : Theme.of(context).textTheme.headlineSmall)
+              ?.copyWith(color: tokens.headingText),
+        ),
+        if (subtitle != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              subtitle!,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tokens.mutedText),
+            ),
+          ),
+      ],
+    );
+
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    title,
-                    style: (narrow
-                            ? Theme.of(context).textTheme.titleLarge
-                            : Theme.of(context).textTheme.headlineSmall)
-                        ?.copyWith(color: tokens.headingText),
-                  ),
-                  if (subtitle != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        subtitle!,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tokens.mutedText),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            if (actions.isNotEmpty) ...<Widget>[
-              const SizedBox(width: 12),
-              Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.end, children: actions),
-            ],
+        if (narrow) ...<Widget>[
+          titleColumn,
+          if (actions.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 8, children: actions),
           ],
-        ),
+        ] else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(child: titleColumn),
+              if (actions.isNotEmpty) ...<Widget>[
+                const SizedBox(width: 12),
+                Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.end, children: actions),
+              ],
+            ],
+          ),
         if (toolbar != null) ...<Widget>[
           const SizedBox(height: 14),
           toolbar!,

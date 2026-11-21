@@ -72,8 +72,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         principalName: _principal.text,
       );
       if (!mounted) return;
-      ref.read(authControllerProvider.notifier).adopt(context);
       ref.read(needsSetupProvider.notifier).state = false;
+      ref.read(authControllerProvider.notifier).adopt(context);
       await ref.read(settingsProvider.notifier).reload();
       bumpDataFrom(ref);
     } on Object catch (error) {
@@ -89,9 +89,10 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: EdoraCard(
@@ -146,28 +147,44 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                       Text(_error!, style: TextStyle(color: EdoraColors.error)),
                     ],
                     const SizedBox(height: 18),
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Text(
-                            context.tr('auth.defaultCredentialsHint'),
-                            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: tokens.mutedText),
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        EdoraPrimaryButton(
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final hint = Text(
+                          context.tr('auth.defaultCredentialsHint'),
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: tokens.mutedText),
+                        );
+                        final button = EdoraPrimaryButton(
                           label: context.tr('auth.finishSetup'),
                           busy: _busy,
                           onPressed: _submit,
                           icon: Icons.arrow_forward,
-                        ),
-                      ],
+                          expand: constraints.maxWidth < 480,
+                        );
+                        if (constraints.maxWidth < 480) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              hint,
+                              const SizedBox(height: 12),
+                              button,
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: <Widget>[
+                            Expanded(child: hint),
+                            const SizedBox(width: 16),
+                            button,
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),
               ),
             ),
           ),
+        ),
         ),
       ),
     );

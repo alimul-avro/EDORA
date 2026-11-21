@@ -21,7 +21,8 @@ if (Test-Path $vswhere) {
 }
 
 if ($env:ANDROID_HOME -or $env:ANDROID_SDK_ROOT) {
-    Write-Host "Android SDK: $($env:ANDROID_HOME ?? $env:ANDROID_SDK_ROOT)"
+    $androidSdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT }
+    Write-Host "Android SDK: $androidSdk"
 } else {
     Write-Warning "ANDROID_HOME/ANDROID_SDK_ROOT not set (Android builds may be unavailable)."
 }

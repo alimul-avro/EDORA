@@ -284,6 +284,12 @@ class BackupService {
       throw const BackupException('backup.validationFailed', detail: 'staged file missing');
     }
     await _db.close();
+    for (final suffix in const <String>['-wal', '-shm']) {
+      final sidecar = File('${_db.path}$suffix');
+      if (await sidecar.exists()) {
+        await sidecar.delete();
+      }
+    }
     await File(stagedPath).rename(_db.path);
   }
 

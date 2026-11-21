@@ -216,10 +216,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
               ],
             )
-          : Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
-                child: form,
+          : SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: form,
+                ),
               ),
             ),
     );
