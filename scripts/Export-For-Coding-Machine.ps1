@@ -132,22 +132,43 @@ if (Test-Path $stageSourceDir) {
 }
 New-Item -ItemType Directory -Path $stageSourceDir -Force | Out-Null
 
-# Collect eligible files without touching the working project
+# Collect eligible files by pruning excluded directories before descending (fast and safe)
 $rootPrefixLen = $ProjectRoot.TrimEnd('\', '/').Length + 1
-$allFiles = Get-ChildItem -Path $ProjectRoot -Recurse -File -Force -ErrorAction SilentlyContinue
 $includedFiles = New-Object System.Collections.Generic.List[object]
 
-foreach ($file in $allFiles) {
-    $rel = $file.FullName.Substring($rootPrefixLen)
-    $relNorm = $rel -replace '\\', '/'
-    if (Test-ShouldIncludeRelativePath -RelPath $relNorm) {
-        $includedFiles.Add([PSCustomObject]@{
-            SourcePath = $file.FullName
-            RelPath    = $relNorm
-            Length     = $file.Length
-        })
+function Collect-EligibleFiles {
+    param([string]$CurrentDir)
+    $entries = Get-ChildItem -LiteralPath $CurrentDir -Force -ErrorAction SilentlyContinue
+    foreach ($entry in $entries) {
+        if ($null -eq $entry -or [string]::IsNullOrEmpty($entry.FullName)) { continue }
+        $rel = $entry.FullName.Substring($rootPrefixLen)
+        $relNorm = ($rel -replace '\\', '/').TrimStart('/')
+        if ($entry.PSIsContainer) {
+            $dirPrefix = "$relNorm/"
+            $skipDir = $false
+            foreach ($prefix in $excludedDirPrefixes) {
+                if ($dirPrefix.Equals($prefix, [System.StringComparison]::OrdinalIgnoreCase) -or
+                    $dirPrefix.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    $skipDir = $true
+                    break
+                }
+            }
+            if (-not $skipDir) {
+                Collect-EligibleFiles -CurrentDir $entry.FullName
+            }
+        } else {
+            if (Test-ShouldIncludeRelativePath -RelPath $relNorm) {
+                $includedFiles.Add([PSCustomObject]@{
+                    SourcePath = $entry.FullName
+                    RelPath    = $relNorm
+                    Length     = $entry.Length
+                })
+            }
+        }
     }
 }
+
+Collect-EligibleFiles -CurrentDir $ProjectRoot
 
 $sortedFiles = $includedFiles | Sort-Object -Property RelPath
 
@@ -163,12 +184,12 @@ $manifestEntries = New-Object System.Collections.Generic.List[string]
 foreach ($item in $sortedFiles) {
     $destPath = Join-Path $stageSourceDir ($item.RelPath -replace '/', '\')
     $destParent = Split-Path -Parent $destPath
-    if (-not (Test-Path $destParent)) {
+    if (-not (Test-Path -LiteralPath $destParent)) {
         New-Item -ItemType Directory -Path $destParent -Force | Out-Null
     }
-    Copy-Item -Path $item.SourcePath -Destination $destPath -Force
+    Copy-Item -LiteralPath $item.SourcePath -Destination $destPath -Force
 
-    $hash = (Get-FileHash -Path $destPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $hash = (Get-FileHash -LiteralPath $destPath -Algorithm SHA256).Hash.ToLowerInvariant()
     $checksumLines.Add("$hash  $($item.RelPath)")
     $manifestEntries.Add(("{0,10}  {1}" -f $item.Length, $item.RelPath))
     $totalBytes += $item.Length

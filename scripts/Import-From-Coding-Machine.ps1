@@ -135,11 +135,11 @@ try {
     $badChecksums = New-Object System.Collections.Generic.List[string]
     foreach ($rel in $expectedHashes.Keys) {
         $fullIncoming = Join-Path $incomingSourceDir ($rel -replace '/', '\')
-        if (-not (Test-Path $fullIncoming)) {
+        if (-not (Test-Path -LiteralPath $fullIncoming)) {
             $missingFiles.Add($rel)
             continue
         }
-        $actualHash = (Get-FileHash -Path $fullIncoming -Algorithm SHA256).Hash.ToLowerInvariant()
+        $actualHash = (Get-FileHash -LiteralPath $fullIncoming -Algorithm SHA256).Hash.ToLowerInvariant()
         if ($actualHash -ne $expectedHashes[$rel]) {
             $badChecksums.Add($rel)
         }
@@ -202,10 +202,10 @@ try {
 
     foreach ($rel in ($expectedHashes.Keys | Sort-Object)) {
         $destFile = Join-Path $ProjectRoot ($rel -replace '/', '\')
-        if (-not (Test-Path $destFile)) {
+        if (-not (Test-Path -LiteralPath $destFile)) {
             $addedFiles.Add($rel)
         } else {
-            $localHash = (Get-FileHash -Path $destFile -Algorithm SHA256).Hash.ToLowerInvariant()
+            $localHash = (Get-FileHash -LiteralPath $destFile -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($localHash -ne $expectedHashes[$rel]) {
                 $modifiedFiles.Add($rel)
                 if ($dirtyFiles.Contains($rel)) {
@@ -257,24 +257,37 @@ try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $skipBackupPrefixes = @('.git/', '.dart_tool/', 'build/', '.tooling/', '.freebuff/', '.cloud-attachments/', 'EDORA-Transfer/', '.edora-import-backups/', 'windows/flutter/ephemeral/', 'android/.gradle/', 'android/app/.cxx/')
     $workRootLen = $ProjectRoot.TrimEnd('\', '/').Length + 1
-    $workFiles = Get-ChildItem -Path $ProjectRoot -Recurse -File -Force -ErrorAction SilentlyContinue
+    $workFiles = New-Object System.Collections.Generic.List[object]
+
+    function Collect-BackupFiles {
+        param([string]$CurrentDir)
+        $entries = Get-ChildItem -LiteralPath $CurrentDir -Force -ErrorAction SilentlyContinue
+        foreach ($entry in $entries) {
+            if ($null -eq $entry -or [string]::IsNullOrEmpty($entry.FullName)) { continue }
+            $rel = ($entry.FullName.Substring($workRootLen) -replace '\\', '/').TrimStart('/')
+            if ($entry.PSIsContainer) {
+                $dirPrefix = "$rel/"
+                $skip = $false
+                foreach ($sp in $skipBackupPrefixes) {
+                    if ($dirPrefix.StartsWith($sp, [System.StringComparison]::OrdinalIgnoreCase)) { $skip = $true; break }
+                }
+                if (-not $skip) { Collect-BackupFiles -CurrentDir $entry.FullName }
+            } else {
+                $workFiles.Add([PSCustomObject]@{ FullName = $entry.FullName; RelPath = $rel })
+            }
+        }
+    }
+    Collect-BackupFiles -CurrentDir $ProjectRoot
 
     $bakArchive = [System.IO.Compression.ZipFile]::Open($backupZip, [System.IO.Compression.ZipArchiveMode]::Create)
     try {
         foreach ($wf in $workFiles) {
-            $rel = ($wf.FullName.Substring($workRootLen) -replace '\\', '/').TrimStart('/')
-            $skip = $false
-            foreach ($sp in $skipBackupPrefixes) {
-                if ($rel.StartsWith($sp, [System.StringComparison]::OrdinalIgnoreCase)) { $skip = $true; break }
-            }
-            if (-not $skip) {
-                [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-                    $bakArchive,
-                    $wf.FullName,
-                    $rel,
-                    [System.IO.Compression.CompressionLevel]::Optimal
-                ) | Out-Null
-            }
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $bakArchive,
+                $wf.FullName,
+                $wf.RelPath,
+                [System.IO.Compression.CompressionLevel]::Optimal
+            ) | Out-Null
         }
     } finally {
         $bakArchive.Dispose()
@@ -287,10 +300,10 @@ try {
         $src  = Join-Path $incomingSourceDir ($rel -replace '/', '\')
         $dest = Join-Path $ProjectRoot ($rel -replace '/', '\')
         $parent = Split-Path -Parent $dest
-        if (-not (Test-Path $parent)) {
+        if (-not (Test-Path -LiteralPath $parent)) {
             New-Item -ItemType Directory -Path $parent -Force | Out-Null
         }
-        Copy-Item -Path $src -Destination $dest -Force
+        Copy-Item -LiteralPath $src -Destination $dest -Force
     }
 
     if ($removedCandidates.Count -gt 0) {
@@ -298,8 +311,8 @@ try {
             Write-Host "  Removing $($removedCandidates.Count) files absent from incoming package:" -ForegroundColor Yellow
             foreach ($rm in $removedCandidates) {
                 $rmPath = Join-Path $ProjectRoot ($rm -replace '/', '\')
-                if (Test-Path $rmPath) {
-                    Remove-Item -Path $rmPath -Force
+                if (Test-Path -LiteralPath $rmPath) {
+                    Remove-Item -LiteralPath $rmPath -Force
                     Write-Host "    - Deleted: $rm" -ForegroundColor Yellow
                 }
             }
