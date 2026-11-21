@@ -1,0 +1,71 @@
+name: edora
+description: "EDORA — Unified School Management System. Offline-first school management for Windows and Android."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # State management & navigation
+  flutter_riverpod: ^2.5.1
+  go_router: ^14.2.0
+
+  # Local persistence
+  sqflite: ^2.3.3+1
+  sqflite_common: ^2.5.4
+  sqflite_common_ffi: ^2.3.3
+  sqlite3_flutter_libs: ^0.5.24
+  path: ^1.9.0
+  path_provider: ^2.1.4
+
+  # Utilities
+  intl: ">=0.19.0 <0.21.0"
+  crypto: ^3.0.3
+  archive: ^3.6.1
+  csv: ^6.0.0
+  file_selector: ^1.0.3
+  shared_preferences: ^2.3.0
+  collection: ^1.18.0
+
+  # Documents
+  pdf: ^3.11.0
+  printing: ^5.13.1
+
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/brand/
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter[opsz,wght].ttf
+    - family: Niramit
+      fonts:
+        - asset: assets/fonts/Niramit-Regular.ttf
+        - asset: assets/fonts/Niramit-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Niramit-SemiBold.ttf
+          weight: 600
+    - family: HindSiliguri
+      fonts:
+        - asset: assets/fonts/HindSiliguri-Regular.ttf
+        - asset: assets/fonts/HindSiliguri-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/HindSiliguri-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/HindSiliguri-Bold.ttf
+          weight: 700
