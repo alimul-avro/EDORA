@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/localization/app_localizations.dart';
 import '../core/providers.dart';
 import '../core/router/app_router.dart';
+import '../core/services/github_update_service.dart';
 import '../core/theme/edora_theme.dart';
 import '../core/utils/formatters.dart';
 
@@ -38,7 +39,11 @@ class EdoraApp extends ConsumerWidget {
         builder: (context, child) => MediaQuery.withClampedTextScaling(
           minScaleFactor: 0.9,
           maxScaleFactor: 1.3,
-          child: child ?? const SizedBox.shrink(),
+          child: AutoUpdateGate(
+            repoName: 'EDORA',
+            currentVersion: '1.0.0',
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
     );
