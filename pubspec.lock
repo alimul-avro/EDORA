@@ -654,10 +654,10 @@ packages:
     dependency: "direct main"
     description:
       name: sqflite_common
-      sha256: "35a65713b6695fbc5f3596921c8af1dfe767942c96b6c5c80a739b16a10d47eb"
+      sha256: ef817cad357aa0b58455367fe291b9aa1973d7141a9b2cc038461e40d0db6062
       url: "https://pub.dev"
     source: hosted
-    version: "2.5.17"
+    version: "2.5.19"
   sqflite_common_ffi:
     dependency: "direct main"
     description:
