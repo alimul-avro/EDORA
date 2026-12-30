@@ -2,8 +2,8 @@
 abstract final class AppInfo {
   static const name = 'EDORA';
   static const tagline = 'Unified School Management System';
-  static const version = '1.0.0';
-  static const build = 1;
+  static const version = '1.0.2';
+  static const build = 2;
   static const databaseFileName = 'edora.db';
   static const backupExtension = '.edubackup';
   static const backupFormatVersion = 1;
