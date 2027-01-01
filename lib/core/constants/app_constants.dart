@@ -1,8 +1,10 @@
+import '../app_version.dart';
+
 /// Application-wide constants. No machine-specific paths live here.
 abstract final class AppInfo {
   static const name = 'EDORA';
   static const tagline = 'Unified School Management System';
-  static const version = '1.0.2';
+  static const version = kAppVersion;
   static const build = 2;
   static const databaseFileName = 'edora.db';
   static const backupExtension = '.edubackup';
