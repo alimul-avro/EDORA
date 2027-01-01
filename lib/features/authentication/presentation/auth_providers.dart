@@ -44,6 +44,14 @@ class AuthController extends StateNotifier<AuthContext?> {
     state = await _repository.reloadContext(current);
   }
 
+  /// After another device changed accounts: takes over new rights, and signs out a person whose
+  /// account was disabled or removed.
+  Future<void> recheck() async {
+    if (state == null) return;
+    final now = await _repository.restoreSession();
+    if (mounted && state != null) state = now;
+  }
+
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,

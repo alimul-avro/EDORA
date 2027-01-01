@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/local_sync/local_sync_widgets.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/providers.dart';
 import '../../../core/security/permissions.dart';
@@ -18,6 +19,7 @@ import '../../../shared/widgets/primitives.dart';
 import '../../authentication/data/auth_repository.dart';
 import '../../authentication/presentation/auth_providers.dart';
 import '../../authentication/presentation/password_dialog.dart';
+import 'local_sync_provider.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -557,6 +559,21 @@ class _AboutTab extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 12),
+          // It shares everything, accounts included, so it needs the right to manage accounts.
+          if (actor?.can(Perm.usersManage) ?? false) ...<Widget>[
+            PanelCard(
+              title: LocalSyncTexts(AppInfo.name, bengali: bengali).devices,
+              child: LocalSyncSettings(
+                ref.watch(localSyncProvider),
+                bengali: bengali,
+                extra: bengali
+                    ? 'ইউজার অ্যাকাউন্ট ও পাসওয়ার্ডও শেয়ার হবে। দুই ডিভাইসে একই ইউজারনেম থাকলে পিসির পাসওয়ার্ড কার্যকর হবে।'
+                    : 'User accounts and their passwords are shared too. Where both devices have the same username, '
+                        'the password of the PC counts.',
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           PanelCard(
             title: UpdateTexts(bengali: bengali).title,
             child: UpdateSettings(bengali: bengali),

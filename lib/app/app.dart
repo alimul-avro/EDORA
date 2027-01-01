@@ -8,6 +8,7 @@ import '../core/router/app_router.dart';
 import '../core/services/update_widgets.dart';
 import '../core/theme/edora_theme.dart';
 import '../core/utils/formatters.dart';
+import '../features/settings/presentation/local_sync_provider.dart';
 
 /// Root widget: theme, locale, formatters and router in one place. Both theme
 /// and language come from persisted settings, so a restart restores them.
@@ -18,6 +19,7 @@ class EdoraApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final router = ref.watch(routerProvider);
+    ref.watch(localSyncProvider);
 
     return FormattersScope(
       formatters: settings.formatters,
