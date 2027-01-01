@@ -46,6 +46,9 @@ android {
         }
     }
 
+    // The lint of the Android tools crashes on a plugin (JavaDocParser), which is not our code.
+    lint { checkReleaseBuilds = false }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(if (keyFile.exists()) "release" else "debug")
