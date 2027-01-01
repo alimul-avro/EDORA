@@ -8,6 +8,7 @@ import '../../../core/providers.dart';
 import '../../../core/security/permissions.dart';
 import '../../../core/security/permissions.dart' as catalogue;
 import '../../../core/services/settings_service.dart';
+import '../../../core/services/update_widgets.dart';
 import '../../../core/theme/edora_colors.dart';
 import '../../../core/utils/app_exceptions.dart';
 import '../../../shared/models/system.dart';
@@ -539,6 +540,7 @@ class _AboutTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final actor = ref.watch(authControllerProvider);
     final schema = ref.watch(schemaVersionProvider);
+    final bengali = ref.watch(settingsProvider).isBangla;
     return SingleChildScrollView(
       child: Column(
         children: <Widget>[
@@ -553,6 +555,11 @@ class _AboutTab extends ConsumerWidget {
                 DetailRow(label: context.tr('label.backup'), value: AppInfo.backupExtension),
               ],
             ),
+          ),
+          const SizedBox(height: 12),
+          PanelCard(
+            title: UpdateTexts(bengali: bengali).title,
+            child: UpdateSettings(bengali: bengali),
           ),
           const SizedBox(height: 12),
           PanelCard(

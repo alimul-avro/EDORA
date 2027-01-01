@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/constants/app_constants.dart';
 import '../core/localization/app_localizations.dart';
 import '../core/providers.dart';
 import '../core/router/app_router.dart';
-import '../core/services/github_update_service.dart';
+import '../core/services/update_widgets.dart';
 import '../core/theme/edora_theme.dart';
 import '../core/utils/formatters.dart';
 
@@ -40,9 +39,8 @@ class EdoraApp extends ConsumerWidget {
         builder: (context, child) => MediaQuery.withClampedTextScaling(
           minScaleFactor: 0.9,
           maxScaleFactor: 1.3,
-          child: AutoUpdateGate(
-            repoName: 'EDORA',
-            currentVersion: AppInfo.version,
+          child: UpdateGate(
+            bengali: settings.isBangla,
             child: child ?? const SizedBox.shrink(),
           ),
         ),

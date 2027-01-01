@@ -1,7 +1,7 @@
 name: edora
 description: "EDORA — Unified School Management System. Offline-first school management for Windows and Android."
 publish_to: "none"
-version: 1.0.2+2
+version: 1.1.0+3
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -39,6 +39,7 @@ dependencies:
   printing: ^5.13.1
 
   cupertino_icons: ^1.0.8
+  cryptography: ^2.9.0
 
 dev_dependencies:
   flutter_test:
