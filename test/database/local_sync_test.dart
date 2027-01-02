@@ -208,6 +208,18 @@ void main() {
     await consistent();
   });
 
+  test('a phone stays connected in the background and tells what arrived', () async {
+    await pc.setup('admin', 'password1', 'High School');
+    await connect();
+    await Future<void>.delayed(const Duration(seconds: 2));
+    phone.sync.news.value = null;
+    phone.sync.didChangeAppLifecycleState(AppLifecycleState.paused);
+    await pc.school();
+    await _until(() async => phone.sync.news.value != null);
+    expect(phone.sync.news.value!.from, pc.sync.deviceName);
+    expect(await phone.count('classes'), 1);
+  });
+
   testWidgets('the section fits a narrow phone', (WidgetTester t) async {
     t.view.physicalSize = const Size(340, 700);
     t.view.devicePixelRatio = 1;

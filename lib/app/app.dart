@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/localization/app_localizations.dart';
 import '../core/providers.dart';
+import '../core/local_sync/local_sync_widgets.dart';
 import '../core/router/app_router.dart';
 import '../core/services/update_widgets.dart';
 import '../core/theme/edora_theme.dart';
@@ -19,7 +20,7 @@ class EdoraApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final router = ref.watch(routerProvider);
-    ref.watch(localSyncProvider);
+    final sync = ref.watch(localSyncProvider);
 
     return FormattersScope(
       formatters: settings.formatters,
@@ -43,7 +44,11 @@ class EdoraApp extends ConsumerWidget {
           maxScaleFactor: 1.3,
           child: UpdateGate(
             bengali: settings.isBangla,
-            child: child ?? const SizedBox.shrink(),
+            child: SyncNotice(
+              sync,
+              bengali: settings.isBangla,
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         ),
       ),
