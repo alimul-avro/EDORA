@@ -207,7 +207,12 @@ class SettingsRepository {
     final stamp = nowStamp();
     final values = settings.toKeyValues();
     await _db.transaction((txn) async {
+      final before = <Object?, Object?>{
+        for (final row in await txn.query('app_settings')) row['key']: row['value'],
+      };
       for (final entry in values.entries) {
+        // An unchanged value must not look newer than a change on another device.
+        if (before[entry.key] == entry.value) continue;
         await txn.insert(
           'app_settings',
           <String, Object?>{'key': entry.key, 'value': entry.value, 'updated_at': stamp},

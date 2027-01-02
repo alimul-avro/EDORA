@@ -51,17 +51,17 @@ Get the newest build from **[GitHub Releases](https://github.com/alimul-avro/EDO
 
 ### Windows 10 / 11 (x64, portable)
 
-1. Download `EDORA-v1.1.0-win64-portable.zip`.
+1. Download `EDORA-v1.2.0-win64-portable.zip`.
 2. Extract the **whole zip** to a folder you like. Keep `edora.exe`, the DLLs and the `data` folder together.
 3. Run `edora.exe`. No installer or admin rights are needed.
 
 - On first launch, the setup wizard asks for your school identity, administrator account and first academic session. After that, sign in and use the app.
-- Coming from v1.0.1 or older? Update by hand once. From v1.1.0, updates install themselves if you allow it. See [Internet access and updates](#internet-access-and-updates).
+- Coming from v1.0.1 or older? Update by hand once. From v1.2.0, updates install themselves if you allow it. See [Internet access and updates](#internet-access-and-updates).
 - If Windows SmartScreen shows a warning, choose **More info → Run anyway** only if you trust the download.
 
 ### Android
 
-1. Download `EDORA-v1.1.0-android.apk` and open it on your phone. Android asks you to allow the install.
+1. Download `EDORA-v1.2.0-android.apk` and open it on your phone. Android asks you to allow the install.
 2. Did you install a copy that was built on the owner's PC? This one replaces it and keeps your data. Make a backup in EDORA first anyway.
 
 To build it yourself, see [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md).
@@ -82,6 +82,26 @@ EDORA is private by default. **It makes no connection until you allow it**, and 
 - Android has one network permission for everything. It can't be limited to updates, so the **Internet access** switch is enforced by EDORA itself. The code is in [`app_updater.dart`](lib/core/services/app_updater.dart).
 - On Android, the first update may ask you to allow EDORA to install updates.
 
+## Local sync
+
+Use EDORA on more than one device and keep them equal over your own Wi-Fi or network. **Local sync is off until you turn it on** in Settings. It needs no account, no server and no internet, and works with **Internet access** turned off.
+
+1. Turn on **Local sync** on both devices and leave that page open on the PC.
+2. On the other device, choose the PC from the list. Both show the same 6-digit number.
+3. Compare the numbers and allow it on both. From then on they connect by themselves.
+
+- **Shared:** students, staff, classes, attendance, exams, fees, finance and user accounts.
+- **Stays on each device:** language, theme, logo files, backups, the audit log and who is signed in.
+- **Encrypted.** Every connection is encrypted with XChaCha20-Poly1305 and keys of its own. Only devices that you allowed can connect, and only from private network addresses. While the switch is off, no port is open and nothing is sent.
+- **Stays connected.** EDORA can keep syncing in the background: in the tray on the PC, with a quiet notification on the phone. A small notice shows when changes arrive.
+- **Works after a break.** Each device keeps working alone and catches up when they meet again. If both changed the same entry, the newer change counts.
+- At least one of the devices must be a Windows PC, because phones don't wait for connections. Use the same version of EDORA on all of them.
+- **Sync is not a backup.** What you delete on one device is deleted on the others too.
+- User accounts work on every connected device. If both devices had the same username, the password of the PC counts.
+- Only people who may manage users can see and change local sync.
+
+The code is in [`local_sync`](lib/core/local_sync/).
+
 ---
 
 ## Why EDORA?
@@ -96,6 +116,7 @@ EDORA replaces scattered registers and spreadsheets with one local school databa
 - **Reports and exports.** PDF report cards, invoices, receipts, payslips, routines and report tables; CSV/Excel exports; dashboard figures computed from live data.
 - **Safe records and backups.** PBKDF2 password hashing, role-based permissions enforced in repositories, an audit log, and `.edubackup` backup/restore with manifest, checksums and validation. Import students from CSV.
 - **Runs locally, speaks both languages.** Local SQLite storage, light and dark themes, English and বাংলা, with no server and no mandatory cloud dependency.
+- **Your devices, in step.** Optional [local sync](#local-sync) between your own PCs and phones, encrypted and without internet.
 - **Updates on your terms.** Separate switches for internet access and automatic updates, on Windows and Android. Updates are signed.
 
 ### Windows and Android at a glance
