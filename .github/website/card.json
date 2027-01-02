@@ -1,0 +1,16 @@
+{
+  "description": "School management for Windows and Android: students, attendance, exams, report cards, fees and payroll. Works offline, and syncs your own devices over Wi-Fi, encrypted.",
+  "tagline": "A whole school office in one offline app.",
+  "tags": [
+    "Flutter",
+    "Dart",
+    "SQLite"
+  ],
+  "logo": ".github/website/logo.png",
+  "colors": [
+    "#14a394",
+    "#12264f"
+  ],
+  "pc": ".github/website/pc.webp",
+  "phone": ".github/website/phone.webp"
+}
