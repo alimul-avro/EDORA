@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/localization/app_localizations.dart';
@@ -17,6 +19,8 @@ class GridColumn<T> {
   final String label;
   final String Function(T row) value;
   final Widget Function(T row)? cell;
+
+  /// Width of a fixed column, and the least width of an expanding one.
   final double width;
   final bool numeric;
 
@@ -39,6 +43,7 @@ class EdoraDataGrid<T> extends StatefulWidget {
     this.rowActions,
     this.dense = false,
     this.emptyMessage,
+    this.actionsWidth = 100,
   });
 
   final List<GridColumn<T>> columns;
@@ -48,6 +53,9 @@ class EdoraDataGrid<T> extends StatefulWidget {
   final bool dense;
   final String? emptyMessage;
 
+  /// Room kept for [rowActions]; 100 fits two icon buttons, also at their larger touch size.
+  final double actionsWidth;
+
   @override
   State<EdoraDataGrid<T>> createState() => _EdoraDataGridState<T>();
 }
@@ -55,6 +63,17 @@ class EdoraDataGrid<T> extends StatefulWidget {
 class _EdoraDataGridState<T> extends State<EdoraDataGrid<T>> {
   int? _sortIndex;
   bool _ascending = true;
+
+  static const double _sidePadding = 10;
+  final ScrollController _horizontal = ScrollController();
+  final ScrollController _vertical = ScrollController();
+
+  @override
+  void dispose() {
+    _horizontal.dispose();
+    _vertical.dispose();
+    super.dispose();
+  }
 
   List<T> get _sortedRows {
     final index = _sortIndex;
@@ -168,74 +187,98 @@ class _EdoraDataGridState<T> extends State<EdoraDataGrid<T>> {
       );
     }
 
-    final header = Container(
-      decoration: BoxDecoration(color: tokens.tableHeader, borderRadius: BorderRadius.circular(8)),
-      padding: EdgeInsets.symmetric(horizontal: 10, vertical: widget.dense ? 8 : 10),
+    // Columns can only share the spare width when the table itself has a known
+    // width, so the header and the rows sit together in one sideways scroller
+    // that is never narrower than the columns need.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final needed = _minTableWidth;
+        final width = constraints.hasBoundedWidth ? math.max(constraints.maxWidth, needed) : needed;
+        final bounded = constraints.hasBoundedHeight;
+        final list = ListView.builder(
+          controller: bounded ? _vertical : null,
+          shrinkWrap: true,
+          physics: bounded ? null : const NeverScrollableScrollPhysics(),
+          itemCount: rows.length,
+          itemBuilder: (context, index) => _dataRow(rows[index]),
+        );
+        return Scrollbar(
+          controller: _horizontal,
+          // A mouse cannot drag the table, so show that there is more to the side.
+          thumbVisibility: constraints.hasBoundedWidth && needed > constraints.maxWidth,
+          child: SingleChildScrollView(
+            controller: _horizontal,
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(
+              width: width,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  _headerRow(),
+                  const SizedBox(height: 2),
+                  if (bounded) Flexible(child: Scrollbar(controller: _vertical, child: list)) else list,
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  double get _minTableWidth {
+    var width = 2 * _sidePadding;
+    for (final column in widget.columns) {
+      width += column.width;
+    }
+    if (widget.rowActions != null) width += widget.actionsWidth;
+    return width;
+  }
+
+  /// Puts [child] in the column's share of the table, the same for the header
+  /// and every row so that they line up.
+  Widget _slot(GridColumn<T> column, Widget child) => column.flex > 0
+      ? Expanded(flex: column.flex, child: child)
+      : SizedBox(width: column.width, child: child);
+
+  Widget _headerRow() {
+    return Container(
+      decoration: BoxDecoration(color: context.tokens.tableHeader, borderRadius: BorderRadius.circular(8)),
+      padding: EdgeInsets.symmetric(horizontal: _sidePadding, vertical: widget.dense ? 8 : 10),
       child: Row(
         children: <Widget>[
-          for (var i = 0; i < widget.columns.length; i++)
-            if (widget.columns[i].flex > 0)
-              Expanded(
-                flex: widget.columns[i].flex,
-                child: _headerCell(i, widget.columns[i]),
-              )
-            else
-              SizedBox(width: widget.columns[i].width, child: _headerCell(i, widget.columns[i])),
-          if (widget.rowActions != null) const SizedBox(width: 90, child: SizedBox()),
+          for (var i = 0; i < widget.columns.length; i++) _slot(widget.columns[i], _headerCell(i, widget.columns[i])),
+          if (widget.rowActions != null) SizedBox(width: widget.actionsWidth),
         ],
       ),
     );
+  }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        SingleChildScrollView(scrollDirection: Axis.horizontal, child: header),
-        const SizedBox(height: 2),
-        Flexible(
-          child: Scrollbar(
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: rows.length,
-              itemBuilder: (context, index) {
-                final row = rows[index];
-                return Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: widget.onTap == null ? null : () => widget.onTap!(row),
-                    hoverColor: tokens.surfaceAlt,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Container(
-                        padding: EdgeInsets.symmetric(horizontal: 10, vertical: widget.dense ? 8 : 11),
-                        decoration: BoxDecoration(
-                          border: Border(bottom: BorderSide(color: tokens.border, width: 0.7)),
-                        ),
-                        child: Row(
-                          children: <Widget>[
-                            for (var i = 0; i < widget.columns.length; i++)
-                              if (widget.columns[i].flex > 0)
-                                Expanded(
-                                  flex: widget.columns[i].flex,
-                                  child: _cellWidget(widget.columns[i], row),
-                                )
-                              else
-                                SizedBox(width: widget.columns[i].width, child: _cellWidget(widget.columns[i], row)),
-                            if (widget.rowActions != null)
-                              SizedBox(
-                                width: 90,
-                                child: Row(mainAxisAlignment: MainAxisAlignment.end, children: widget.rowActions!(row)),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
+  Widget _dataRow(T row) {
+    final tokens = context.tokens;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: widget.onTap == null ? null : () => widget.onTap!(row),
+        hoverColor: tokens.surfaceAlt,
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: _sidePadding, vertical: widget.dense ? 8 : 11),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: tokens.border, width: 0.7)),
+          ),
+          child: Row(
+            children: <Widget>[
+              for (final column in widget.columns) _slot(column, _cellWidget(column, row)),
+              if (widget.rowActions != null)
+                SizedBox(
+                  width: widget.actionsWidth,
+                  child: Row(mainAxisAlignment: MainAxisAlignment.end, children: widget.rowActions!(row)),
+                ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 
@@ -245,6 +288,7 @@ class _EdoraDataGridState<T> extends State<EdoraDataGrid<T>> {
     return InkWell(
       onTap: sortable ? () => _toggleSort(index) : null,
       child: Row(
+        mainAxisAlignment: column.numeric ? MainAxisAlignment.end : MainAxisAlignment.start,
         children: <Widget>[
           Flexible(
             child: Text(
