@@ -62,7 +62,7 @@ Get the newest build from **[GitHub Releases](https://github.com/alimul-avro/EDO
 ### Android
 
 1. Download `EDORA-v1.1.0-android.apk` and open it on your phone. Android asks you to allow the install.
-2. Did you install a copy that you built yourself? It has a different signature, so Android can't replace it. Make a backup in EDORA, uninstall the old copy, install this one and restore the backup.
+2. Did you install a copy that was built on the owner's PC? This one replaces it and keeps your data. Make a backup in EDORA first anyway.
 
 To build it yourself, see [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md).
 
