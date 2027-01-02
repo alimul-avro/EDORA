@@ -104,15 +104,14 @@ class FeesRepository {
     }
   }
 
-  Future<List<FeeInvoice>> invoices({
+  (String, List<Object?>) _invoicesWhere({
     int? sessionId,
     String? status,
     int? studentId,
     String? search,
     DateTime? from,
     DateTime? to,
-    int limit = 500,
-  }) async {
+  }) {
     final clauses = <String>[];
     final args = <Object?>[];
     if (sessionId != null) {
@@ -140,7 +139,26 @@ class FeesRepository {
       clauses.add('i.due_date <= ?');
       args.add(Formatters.isoDate(to));
     }
-    args.add(limit);
+    return (clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}', args);
+  }
+
+  /// How many invoices [invoices] would give without its limit.
+  Future<int> countInvoices({String? status, String? search}) {
+    final (where, args) = _invoicesWhere(status: status, search: search);
+    return _db.count('SELECT COUNT(*) FROM fee_invoices i JOIN students s ON s.id = i.student_id $where', args);
+  }
+
+  Future<List<FeeInvoice>> invoices({
+    int? sessionId,
+    String? status,
+    int? studentId,
+    String? search,
+    DateTime? from,
+    DateTime? to,
+    int limit = -1,
+  }) async {
+    final (where, args) =
+        _invoicesWhere(sessionId: sessionId, status: status, studentId: studentId, search: search, from: from, to: to);
     final rows = await _db.db.rawQuery(
       '''
       SELECT i.*, s.full_name AS student_name, s.student_uid, c.name AS class_name, sec.name AS section_name,
@@ -150,10 +168,10 @@ class FeesRepository {
       LEFT JOIN classes c ON c.id = s.current_class_id
       LEFT JOIN sections sec ON sec.id = s.current_section_id
       LEFT JOIN fee_categories fc ON fc.id = i.fee_category_id
-      ${clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}'}
+      $where
       ORDER BY i.due_date DESC, i.id DESC LIMIT ?
       ''',
-      args,
+      <Object?>[...args, limit],
     );
     return rows.map(FeeInvoice.fromMap).toList(growable: false);
   }
@@ -418,7 +436,7 @@ class FeesRepository {
     int? studentId,
     DateTime? from,
     DateTime? to,
-    int limit = 500,
+    int limit = -1,
   }) async {
     final clauses = <String>['p.is_reversed = 0'];
     final args = <Object?>[];

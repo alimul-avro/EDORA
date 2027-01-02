@@ -88,7 +88,7 @@ class _Table {
 
   /// What a new row gets in a column that stays on the device and can't be empty.
   final fill = <String, Object>{};
-  bool intKey = false, hasCreated = false;
+  bool intKey = false, hasCreated = false, autoIncrement = false;
   String? stamp;
   String get name => spec.name;
 
@@ -254,6 +254,8 @@ class DbSync implements LanData {
       t.key.addAll(keys.map((c) => c['name'] as String));
       if (t.key.isEmpty) throw StateError('No key in ${spec.name}');
       t.intKey = keys.length == 1 && '${keys.single['type']}'.toUpperCase() == 'INTEGER';
+      final made = (await tx.select("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", [spec.name])).firstOrNull?['sql'];
+      t.autoIncrement = '$made'.toUpperCase().contains('AUTOINCREMENT');
       for (final c in info) {
         final name = c['name'] as String;
         t.columns.add(name);
@@ -366,24 +368,40 @@ class DbSync implements LanData {
         await tx.execute('UPDATE sync_rows SET uid=rid,merged=NULL WHERE tbl=$n AND uid IS NULL');
         continue;
       }
-      final rows = await tx.select('SELECT s.rid AS "sync rid",s.updated AS "sync updated",s.merged AS "sync name",x.* FROM sync_rows s '
+      final rows = await tx.select('SELECT s.rid AS "sync rid",s.updated AS "sync updated",s.seq AS "sync seq",s.merged AS "sync name",x.* FROM sync_rows s '
           'JOIN ${_q(t.name)} x ON ${t.key.length == 1 ? 'x.${_q(t.key.single)}' : t.rid('x.')}=s.rid WHERE s.tbl=$n AND s.uid IS NULL');
       final natural = t.spec.natural.isNotEmpty ? t.spec.natural : (t.ownIds ? const <String>[] : t.key);
+      // With many rows, all names are read once and written in groups. A table that refers to itself
+      // needs the names that were just given, one by one.
+      final names = <String, Map<String, Object?>>{};
+      Map<String, Row>? given;
+      final group = <List<Object?>>[];
+      if (rows.length > _few && !{...t.refs.values.map((r) => r.table), for (final y in t.spec.typedRefs.values) ...y.tables.values}.contains(t.name)) {
+        given = {for (final s in await tx.select('SELECT uid,rid,updated,deleted FROM sync_rows WHERE tbl=$n AND uid IS NOT NULL')) s['uid'] as String: s};
+        for (final to in {for (final c in t.refs.keys) if (t.spec.typedRefs[c] == null) t.refs[c]!.table}) {
+          if (all[to]?.ownIds != true) continue;
+          names[to] = {
+            for (final s in await tx.select('SELECT rid,uid FROM sync_rows WHERE tbl=? AND deleted=0', [to])) s['rid'] as String: s['uid']
+          };
+        }
+      }
       for (final r in rows) {
         final rid = r['sync rid'] as String;
         String? uid;
         if (natural.isNotEmpty && natural.every((c) => r[c] != null)) {
-          uid = _hash([t.name, for (final c in natural) await _outside(tx, all, t, c, r)]);
+          uid = _hash([t.name, for (final c in natural) await _outside(tx, all, t, c, r, names)]);
         } else if (r['sync name'] != null) {
           uid = r['sync name'] as String;
         } else if (t.ownIds) {
           final parents = [for (final c in t.refs.keys) if (t.required.contains(c)) c]..sort();
           if (t.hasCreated || parents.isNotEmpty) {
-            uid = _hash([t.name, rid, r['created_at'] ?? r['created_at_utc'], for (final c in parents) await _outside(tx, all, t, c, r)]);
+            uid = _hash([t.name, rid, r['created_at'] ?? r['created_at_utc'], for (final c in parents) await _outside(tx, all, t, c, r, names)]);
           }
         }
         uid ??= newId();
-        final same = await tx.select('SELECT rid,updated,deleted FROM sync_rows WHERE tbl=? AND uid=?', [t.name, uid]);
+        final same = given == null
+            ? await tx.select('SELECT rid,updated,deleted FROM sync_rows WHERE tbl=? AND uid=?', [t.name, uid])
+            : [if (given[uid] case final Row s) s];
         var updated = r['sync updated'] as int;
         if (same.isNotEmpty) {
           final old = same.first['rid'];
@@ -395,9 +413,41 @@ class DbSync implements LanData {
             uid = newId();
           }
         }
-        await tx.execute('UPDATE sync_rows SET uid=?,updated=?,merged=NULL WHERE tbl=? AND rid=?', [uid, updated, t.name, rid]);
+        if (given == null) {
+          await tx.execute('UPDATE sync_rows SET uid=?,updated=?,merged=NULL WHERE tbl=? AND rid=?', [uid, updated, t.name, rid]);
+        } else {
+          given[uid] = {'rid': rid, 'updated': updated, 'deleted': 0};
+          group.add([t.name, rid, uid, updated, 0, r['sync seq'], null]);
+        }
       }
+      await _insert(tx, 'REPLACE INTO sync_rows(tbl,rid,uid,updated,deleted,seq,merged)', group);
     }
+  }
+
+  /// Up to this number of rows, one by one is as fast.
+  static const _few = 20;
+
+  /// Old versions of SQLite take 999 values in one statement.
+  static const _most = 900;
+
+  /// Writes rows many at a time. Each statement happens completely, or not at all.
+  static Future<void> _insert(SyncDb tx, String into, List<List<Object?>> rows) async {
+    if (rows.isEmpty) return;
+    final width = rows.first.length, step = max(1, min(400, _most ~/ width)), one = '(${List.filled(width, '?').join(',')})';
+    for (var i = 0; i < rows.length; i += step) {
+      final part = rows.sublist(i, min(i + step, rows.length));
+      await tx.execute('$into VALUES${List.filled(part.length, one).join(',')}', [for (final r in part) ...r]);
+    }
+  }
+
+  /// [sql] ends where a list of values follows.
+  static Future<List<Row>> _among(SyncDb tx, String sql, List<Object?> first, Iterable<Object?> values) async {
+    final all = values.toSet().toList(), out = <Row>[];
+    for (var i = 0; i < all.length; i += _most) {
+      final part = all.sublist(i, min(i + _most, all.length));
+      out.addAll(await tx.select('$sql(${List.filled(part.length, '?').join(',')})', [...first, ...part]));
+    }
+    return out;
   }
 
   static String? _refTable(_Table t, String column, Row r) {
@@ -406,9 +456,12 @@ class DbSync implements LanData {
   }
 
   /// A value as other devices know it: the name of a row instead of its number here.
-  Future<Object?> _outside(SyncDb tx, Map<String, _Table> all, _Table t, String column, Row r) async {
+  /// [names] has what was read before, by table and number.
+  Future<Object?> _outside(SyncDb tx, Map<String, _Table> all, _Table t, String column, Row r, [Map<String, Map<String, Object?>> names = const {}]) async {
     final v = r[column], to = _refTable(t, column, r);
     if (v == null || to == null || !all[to]!.ownIds) return v;
+    final known = names[to];
+    if (known != null && known.containsKey('$v')) return known['$v'];
     final s = await tx.select('SELECT uid FROM sync_rows WHERE tbl=? AND rid=? AND deleted=0', [to, '$v']);
     return s.isEmpty ? null : s.first['uid'];
   }
@@ -445,14 +498,45 @@ class DbSync implements LanData {
   /// Packs rows as they are now. A row can be newer than when it was listed.
   Future<List<List<Object?>>> _export(List<({String table, String uid})> which) async => (await db()).transaction((tx) async {
         final all = _tables!, out = <List<Object?>>[];
+        // Everything that the rows need is read for all of them at once.
+        final states = <String, Map<String, Row>>{}, bodies = <String, Map<String, Row>>{}, names = <String, Map<String, Object?>>{};
+        final wanted = <String, Set<String>>{}, parents = <String, Set<String>>{};
         for (final w in which) {
-          final t = all[w.table]!;
-          final s = await tx.select('SELECT rid,updated,deleted,merged FROM sync_rows WHERE tbl=? AND uid=?', [w.table, w.uid]);
-          if (s.isEmpty) continue;
-          final m = s.first;
+          (wanted[w.table] ??= {}).add(w.uid);
+        }
+        for (final MapEntry(key: name, value: uids) in wanted.entries) {
+          final t = all[name]!;
+          final found = await _among(tx, 'SELECT uid,rid,updated,deleted,merged FROM sync_rows WHERE tbl=? AND uid IN ', [name], uids);
+          states[name] = {for (final s in found) s['uid'] as String: s};
+          if (!t.intKey) continue;
+          final rows = await _among(tx, 'SELECT * FROM ${_q(name)} WHERE ${_q(t.key.single)} IN ', const [],
+              [for (final s in found) if (s['deleted'] == 0) int.parse(s['rid'] as String)]);
+          bodies[name] = {for (final r in rows) '${r[t.key.single]}': r};
+          for (final r in rows) {
+            for (final c in t.sent) {
+              final to = _refTable(t, c, r);
+              if (r[c] != null && to != null && all[to]!.ownIds) (parents[to] ??= {}).add('${r[c]}');
+            }
+          }
+        }
+        for (final MapEntry(key: name, value: rids) in parents.entries) {
+          names[name] = {
+            for (final rid in rids) rid: null,
+            for (final s in await _among(tx, 'SELECT rid,uid FROM sync_rows WHERE tbl=? AND deleted=0 AND rid IN ', [name], rids)) s['rid'] as String: s['uid'],
+          };
+        }
+        for (final w in which) {
+          final t = all[w.table]!, m = states[w.table]![w.uid];
+          if (m == null) continue;
           var body = <Row>[];
-          final at = t.at(m['rid'] as String);
-          if (m['deleted'] == 0) body = await tx.select('SELECT * FROM ${_q(t.name)} WHERE ${at.sql}', at.args);
+          if (m['deleted'] == 0) {
+            if (bodies[w.table] case final Map<String, Row> read) {
+              body = [if (read[m['rid']] case final Row r) r];
+            } else {
+              final at = t.at(m['rid'] as String);
+              body = await tx.select('SELECT * FROM ${_q(t.name)} WHERE ${at.sql}', at.args);
+            }
+          }
           if (body.isEmpty) {
             if (m['deleted'] == 0) {
               // Replaced without a trace.
@@ -472,7 +556,7 @@ class DbSync implements LanData {
             } else if (v is Uint8List) {
               values[c] = {'b': base64.encode(v)};
             } else {
-              values[c] = await _outside(tx, all, t, c, r);
+              values[c] = await _outside(tx, all, t, c, r, names);
             }
           }
           out.add([w.table, w.uid, m['updated'], values, null]);
@@ -502,8 +586,12 @@ class DbSync implements LanData {
     await (await db()).transaction((tx) async {
       final all = _tables!;
       await _name(tx, all);
+      if (rows.any((r) => !all.containsKey(r.table))) throw const FormatException();
+      final made = await _putNew(tx, all, rows);
+      arrived = made.length;
+      touched.addAll(made.map((r) => r.table));
       for (final r in rows) {
-        if (!all.containsKey(r.table)) throw const FormatException();
+        if (made.contains(r)) continue;
         final here = await _known(tx, r.table, r.uid);
         if (here != null && here['updated'] as int >= r.updated) {
           if (here['updated'] as int > r.updated) newer.add((table: r.table, uid: r.uid));
@@ -553,6 +641,74 @@ class DbSync implements LanData {
     if (touched.isNotEmpty) onApplied?.call();
     if (arrived > 0) onArrived?.call(arrived);
     return (newer: newer, files: files);
+  }
+
+  /// Puts rows in place that nobody here knew, many at a time, as on the first connection of a
+  /// phone. Returns which ones. Everything that needs a decision is left for [_put].
+  Future<Set<_Incoming>> _putNew(SyncDb tx, Map<String, _Table> all, List<_Incoming> rows) async {
+    final made = <_Incoming>{};
+    if (rows.length <= _few) return made;
+    final groups = <_Table, List<_Incoming>>{};
+    for (final r in rows) {
+      final t = all[r.table]!;
+      // The numbers that new rows got are read from the notes of the triggers, which needs numbers that are never used again.
+      if (r.values != null && t.ownIds && t.autoIncrement && t.spec.onlyKeys == null) (groups[t] ??= []).add(r);
+    }
+    for (final t in groups.keys.toList()..sort((a, b) => a.order.compareTo(b.order))) {
+      final group = groups[t]!, cols = t.sent.toList(), seen = <String>{};
+      if (group.length <= _few) continue;
+      final known = {
+        for (final s in await _among(tx, 'SELECT uid FROM sync_rows WHERE tbl=? AND uid IN ', [t.name], group.map((r) => r.uid))) s['uid'],
+        for (final s in await _among(tx, 'SELECT uid FROM sync_pending WHERE tbl=? AND uid IN ', [t.name], group.map((r) => r.uid))) s['uid'],
+      };
+      final wanted = <String, Set<String>>{}, parents = <String, Map<String, Object>>{};
+      for (final r in group) {
+        for (final c in cols) {
+          final to = _refTable(t, c, r.values!);
+          if (to != null && r.values![c] != null) (wanted[to] ??= {}).add('${r.values![c]}');
+        }
+      }
+      for (final MapEntry(key: to, value: uids) in wanted.entries) {
+        parents[to] = {
+          for (final s in await _among(tx, 'SELECT uid,rid FROM sync_rows WHERE tbl=? AND deleted=0 AND uid IN ', [to], uids))
+            s['uid'] as String: all[to]!.intKey ? int.parse(s['rid'] as String) : s['rid'] as String
+        };
+      }
+      final ready = <(_Incoming, List<Object?>)>[];
+      for (final r in group) {
+        if (!seen.add(r.uid) || known.contains(r.uid)) continue;
+        final values = <Object?>[];
+        for (final c in cols) {
+          final v = r.values![c], to = _refTable(t, c, r.values!);
+          if (!r.values!.containsKey(c) || (v == null && to != null && t.required.contains(c))) break;
+          if (v != null && v is! num && v is! String) break;
+          if (v != null && t.spec.files.contains(c) && v != '') break;
+          final value = v == null || to == null ? v : parents[to]!['$v'];
+          if (v != null && value == null) break;
+          values.add(value);
+        }
+        if (values.length == cols.length) ready.add((r, [...values, ...t.fill.values]));
+      }
+      if (ready.isEmpty) continue;
+      final into = 'INSERT INTO ${_q(t.name)}(${[...cols, ...t.fill.keys].map(_q).join(',')})';
+      final step = max(1, _most ~/ ready.first.$2.length);
+      for (var i = 0; i < ready.length; i += step) {
+        final part = ready.sublist(i, min(i + step, ready.length));
+        try {
+          await _insert(tx, into, [for (final (_, values) in part) values]);
+        } catch (_) {
+          continue; // One of them is here under another name, or is refused. None of them was written.
+        }
+        // The triggers noted them in the same order. The "+" keeps SQLite from reading the whole table in that order.
+        final notes = await tx.select('SELECT rid,seq FROM sync_rows WHERE tbl=? AND uid IS NULL ORDER BY +seq', [t.name]);
+        if (notes.length != part.length) throw StateError('${notes.length} of ${part.length} rows in ${t.name}');
+        await _insert(tx, 'REPLACE INTO sync_rows(tbl,rid,uid,updated,deleted,seq,merged)', [
+          for (final (n, (r, _)) in part.indexed) [t.name, notes[n]['rid'], r.uid, r.updated, 0, notes[n]['seq'], null]
+        ]);
+        made.addAll(part.map((p) => p.$1));
+      }
+    }
+    return made;
   }
 
   Future<bool> _delete(SyncDb tx, Map<String, _Table> all, _Table t, _Incoming r, Row? here, {required bool last}) async {

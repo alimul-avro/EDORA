@@ -63,6 +63,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(dataRevisionProvider, (_, __) => _compute());
     final exams = ref.watch(examsForResultsProvider).valueOrNull ?? const <Examination>[];
     final sections = ref.watch(sectionOptionsProvider).valueOrNull ?? const <LookupOption>[];
     final session = ref.watch(currentSessionProvider).valueOrNull;
@@ -131,7 +132,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
           : FutureBuilder<List<StudentResult>>(
               future: _future,
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) return const LoadingState();
+                if (snapshot.isFirstLoad) return const LoadingState();
                 if (snapshot.hasError) {
                   return ErrorState(message: describeError(context, snapshot.error!), onRetry: _compute);
                 }

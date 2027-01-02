@@ -33,7 +33,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   Widget build(BuildContext context) {
     final actor = ref.watch(authControllerProvider);
     final canManage = actor?.can(Perm.expensesManage) ?? false;
-    final revision = ref.watch(dataRevisionProvider);
+    ref.watch(dataRevisionProvider);
 
     return ModulePage(
       title: context.tr('expenses.title'),
@@ -75,10 +75,9 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         ],
       ),
       child: FutureBuilder<_ExpenseData>(
-        key: ValueKey<String>('expenses-$revision-${_from.toIso8601String()}-${_to.toIso8601String()}'),
         future: _load(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) return const LoadingState();
+          if (snapshot.isFirstLoad) return const LoadingState();
           if (snapshot.hasError) return ErrorState(message: describeError(context, snapshot.error!), onRetry: _reload);
           final data = snapshot.data;
           if (data == null) return const SizedBox();

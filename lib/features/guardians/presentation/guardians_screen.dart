@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/providers.dart';
 import '../../../core/repositories.dart';
 import '../../../core/security/permissions.dart';
 import '../../../core/utils/app_exceptions.dart';
@@ -32,10 +33,13 @@ class _GuardiansScreenState extends ConsumerState<GuardiansScreen> {
 
   Future<List<Guardian>> _load() => ref.read(guardiansRepositoryProvider).list(search: _search.text);
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+        _future = _load();
+      });
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(dataRevisionProvider, (_, __) => _reload());
     final actor = ref.watch(authControllerProvider);
     final canManage = actor?.can(Perm.guardiansManage) ?? false;
     return ModulePage(
@@ -60,7 +64,7 @@ class _GuardiansScreenState extends ConsumerState<GuardiansScreen> {
       child: FutureBuilder<List<Guardian>>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) return const LoadingState();
+          if (snapshot.isFirstLoad) return const LoadingState();
           if (snapshot.hasError) {
             return ErrorState(message: describeError(context, snapshot.error!), onRetry: _reload);
           }

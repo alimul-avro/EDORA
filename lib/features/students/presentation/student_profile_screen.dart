@@ -45,16 +45,19 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
     );
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+        _future = _load();
+      });
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(dataRevisionProvider, (_, __) => _reload());
     final actor = ref.watch(authControllerProvider);
     return FutureBuilder<_ProfileData>(
       future: _future,
       builder: (context, snapshot) {
         final data = snapshot.data;
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (snapshot.isFirstLoad) {
           return const Center(child: LoadingState());
         }
         if (data?.student == null) {

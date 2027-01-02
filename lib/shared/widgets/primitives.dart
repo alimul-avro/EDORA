@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -275,7 +277,8 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-class EdoraSearchBar extends StatelessWidget {
+/// Search field that reports a pause in the typing, not every letter.
+class EdoraSearchBar extends StatefulWidget {
   const EdoraSearchBar({
     super.key,
     required this.hint,
@@ -290,26 +293,52 @@ class EdoraSearchBar extends StatelessWidget {
   final double? width;
 
   @override
+  State<EdoraSearchBar> createState() => _EdoraSearchBarState();
+}
+
+class _EdoraSearchBarState extends State<EdoraSearchBar> {
+  Timer? _pause;
+
+  @override
+  void dispose() {
+    _pause?.cancel();
+    super.dispose();
+  }
+
+  void _typed(String value) {
+    _pause?.cancel();
+    _pause = Timer(const Duration(milliseconds: 250), () => widget.onChanged?.call(value));
+  }
+
+  /// Enter and the clear button don't wait.
+  void _now(String value) {
+    _pause?.cancel();
+    widget.onChanged?.call(value);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     return SizedBox(
-      width: width,
+      width: widget.width,
       child: TextField(
         controller: controller,
-        onChanged: onChanged,
+        onChanged: _typed,
+        onSubmitted: _now,
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
-          hintText: hint,
+          hintText: widget.hint,
           prefixIcon: const Icon(Icons.search, size: 18),
           suffixIcon: controller != null
               ? ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: controller!,
+                  valueListenable: controller,
                   builder: (context, value, child) => value.text.isEmpty
                       ? const SizedBox.shrink()
                       : IconButton(
                           icon: const Icon(Icons.close, size: 16),
                           onPressed: () {
-                            controller!.clear();
-                            onChanged?.call('');
+                            controller.clear();
+                            _now('');
                           },
                         ),
                 )
@@ -365,6 +394,12 @@ class EmptyState extends StatelessWidget {
       ),
     );
   }
+}
+
+extension FirstLoad<T> on AsyncSnapshot<T> {
+  /// Nothing to show yet. While a list loads again, such as after a sync or a letter typed in the
+  /// search, its old rows and its scroll position stay until the new rows are there.
+  bool get isFirstLoad => connectionState == ConnectionState.waiting && !hasData;
 }
 
 class LoadingState extends StatelessWidget {

@@ -46,6 +46,10 @@ android {
         }
     }
 
+    // EDORA is downloaded from GitHub, where nothing else compresses it. This halves the download,
+    // and Android unpacks only the part for its own processor.
+    packaging { jniLibs { useLegacyPackaging = true } }
+
     // The lint of the Android tools crashes on a plugin (JavaDocParser), which is not our code.
     lint { checkReleaseBuilds = false }
 

@@ -47,7 +47,7 @@ class ExpensesRepository {
     int? categoryId,
     DateTime? from,
     DateTime? to,
-    int limit = 500,
+    int limit = -1,
   }) async {
     final clauses = <String>[];
     final args = <Object?>[];

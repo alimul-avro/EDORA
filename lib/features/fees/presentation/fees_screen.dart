@@ -30,6 +30,7 @@ class FeesScreen extends ConsumerStatefulWidget {
 
 class _FeesScreenState extends ConsumerState<FeesScreen> {
   String _status = 'all';
+  bool _all = false;
   final _search = TextEditingController();
 
   @override
@@ -86,6 +87,8 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
               canCollect: canCollect,
               onStatus: (value) => setState(() => _status = value),
               onSearch: () => setState(() {}),
+              all: _all,
+              onShowAll: () => setState(() => _all = true),
             ),
             _StructureTab(canManage: canManage),
             _CategoryTab(canManage: canManage),
@@ -234,6 +237,8 @@ class _InvoiceTab extends ConsumerWidget {
     required this.canCollect,
     required this.onStatus,
     required this.onSearch,
+    required this.all,
+    required this.onShowAll,
   });
 
   final String status;
@@ -241,10 +246,12 @@ class _InvoiceTab extends ConsumerWidget {
   final bool canCollect;
   final ValueChanged<String> onStatus;
   final VoidCallback onSearch;
+  final bool all;
+  final VoidCallback onShowAll;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final revision = ref.watch(dataRevisionProvider);
+    ref.watch(dataRevisionProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -264,17 +271,16 @@ class _InvoiceTab extends ConsumerWidget {
         ),
         const SizedBox(height: 10),
         Expanded(
-          child: FutureBuilder<List<FeeInvoice>>(
-            key: ValueKey<String>('invoices-$revision-$status-${search.text}'),
-            future: ref.read(feesRepositoryProvider).invoices(status: status, search: search.text),
+          child: FutureBuilder<(List<FeeInvoice>, int)>(
+            future: _load(ref.read(feesRepositoryProvider)),
             builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) return const LoadingState();
+              if (snapshot.isFirstLoad) return const LoadingState();
               if (snapshot.hasError) {
                 return ErrorState(message: describeError(context, snapshot.error!));
               }
-              final rows = snapshot.data ?? const <FeeInvoice>[];
+              final (rows, total) = snapshot.data ?? (const <FeeInvoice>[], 0);
               if (rows.isEmpty) return EmptyState(title: context.tr('fees.empty'), icon: Icons.receipt_long_outlined);
-              return EdoraDataGrid<FeeInvoice>(
+              final grid = EdoraDataGrid<FeeInvoice>(
                 cardTitle: 1,
                 rows: rows,
                 rowActions: (invoice) => <Widget>[
@@ -326,11 +332,24 @@ class _InvoiceTab extends ConsumerWidget {
                   ),
                 ],
               );
+              return Column(
+                children: <Widget>[
+                  Expanded(child: grid),
+                  ListFooter(shown: rows.length, total: total, onShowAll: onShowAll),
+                ],
+              );
             },
           ),
         ),
       ],
     );
+  }
+
+  Future<(List<FeeInvoice>, int)> _load(FeesRepository repository) async {
+    final text = search.text;
+    final rows = await repository.invoices(status: status, search: text, limit: all ? -1 : ListFooter.firstRows);
+    final total = rows.length < ListFooter.firstRows ? rows.length : await repository.countInvoices(status: status, search: text);
+    return (rows, total);
   }
 
   Future<void> _collect(BuildContext context, WidgetRef ref, FeeInvoice invoice) async {
@@ -417,12 +436,12 @@ class _StructureTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(currentSessionProvider).valueOrNull;
+    ref.watch(dataRevisionProvider);
     if (session == null) return EmptyState(title: context.tr('error.sessionRequired'));
     return FutureBuilder<List<FeeStructure>>(
-      key: ValueKey<int>(ref.watch(dataRevisionProvider)),
       future: ref.read(feesRepositoryProvider).structures(session.id),
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) return const LoadingState();
+        if (snapshot.isFirstLoad) return const LoadingState();
         final rows = snapshot.data ?? const <FeeStructure>[];
         if (rows.isEmpty) return EmptyState(title: context.tr('fees.newStructure'), icon: Icons.price_change_outlined);
         return EdoraDataGrid<FeeStructure>(
@@ -453,11 +472,11 @@ class _CategoryTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(dataRevisionProvider);
     return FutureBuilder<List<FeeCategory>>(
-      key: ValueKey<int>(ref.watch(dataRevisionProvider)),
       future: ref.read(feesRepositoryProvider).categories(),
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) return const LoadingState();
+        if (snapshot.isFirstLoad) return const LoadingState();
         final rows = snapshot.data ?? const <FeeCategory>[];
         return EdoraDataGrid<FeeCategory>(
           rows: rows,
@@ -485,11 +504,11 @@ class _DiscountTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(dataRevisionProvider);
     return FutureBuilder<List<FeeDiscount>>(
-      key: ValueKey<int>(ref.watch(dataRevisionProvider)),
       future: ref.read(feesRepositoryProvider).discounts(),
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) return const LoadingState();
+        if (snapshot.isFirstLoad) return const LoadingState();
         final rows = snapshot.data ?? const <FeeDiscount>[];
         if (rows.isEmpty) return EmptyState(title: context.tr('fees.discounts'), icon: Icons.percent);
         return EdoraDataGrid<FeeDiscount>(

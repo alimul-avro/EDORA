@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/localization/app_localizations.dart';
 import '../../core/theme/edora_colors.dart';
+import '../../core/utils/formatters.dart';
 
 /// Consistent page chrome for every module: title, subtitle, action row and an
 /// optional toolbar (search / filters), then the module body.
@@ -83,6 +84,37 @@ class ModulePage extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.all(narrow ? narrowPadding : 20),
       child: body,
+    );
+  }
+}
+
+/// Says how much of a long list is on screen, and offers the rest.
+class ListFooter extends StatelessWidget {
+  const ListFooter({super.key, required this.shown, required this.total, required this.onShowAll});
+
+  /// Long lists start with this many rows, so that they open quickly.
+  static const int firstRows = 500;
+
+  final int shown;
+  final int total;
+  final VoidCallback onShowAll;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            context.tr('misc.showing', <Object?>[context.fmt.number(shown), context.fmt.number(total)]),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: context.tokens.mutedText),
+          ),
+        ),
+        if (shown < total) ...<Widget>[
+          const SizedBox(width: 8),
+          TextButton(onPressed: onShowAll, child: Text(context.tr('misc.showAll'))),
+        ],
+      ],
     );
   }
 }

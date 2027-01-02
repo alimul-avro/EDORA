@@ -33,7 +33,8 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
   final _search = TextEditingController();
   String _status = 'active';
   int? _classId;
-  late Future<List<Student>> _future = _load();
+  bool _all = false;
+  late Future<(List<Student>, int)> _future = _load();
 
   @override
   void dispose() {
@@ -41,16 +42,28 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     super.dispose();
   }
 
-  Future<List<Student>> _load() => ref.read(studentsRepositoryProvider).list(
-        query: _search.text,
-        status: _status,
-        classId: _classId,
-      );
+  Future<(List<Student>, int)> _load({bool all = false}) async {
+    final repository = ref.read(studentsRepositoryProvider);
+    final (query, status, classId) = (_search.text, _status, _classId);
+    final students = await repository.list(
+      query: query,
+      status: status,
+      classId: classId,
+      limit: all || _all ? -1 : ListFooter.firstRows,
+    );
+    final total = students.length < ListFooter.firstRows
+        ? students.length
+        : await repository.countOf(query: query, status: status, classId: classId);
+    return (students, total);
+  }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+        _future = _load();
+      });
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(dataRevisionProvider, (_, __) => _reload());
     final actor = ref.watch(authControllerProvider);
     final classes = ref.watch(classOptionsProvider).valueOrNull ?? const <LookupOption>[];
     final canManage = actor?.can(Perm.studentsManage) ?? false;
@@ -135,14 +148,14 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           ),
         ],
       ),
-      child: FutureBuilder<List<Student>>(
+      child: FutureBuilder<(List<Student>, int)>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) return const LoadingState();
+          if (snapshot.isFirstLoad) return const LoadingState();
           if (snapshot.hasError) {
             return ErrorState(message: describeError(context, snapshot.error!), onRetry: _reload);
           }
-          final students = snapshot.data ?? const <Student>[];
+          final (students, total) = snapshot.data ?? (const <Student>[], 0);
           if (students.isEmpty) {
             return EmptyState(
               title: context.tr('students.empty'),
@@ -243,16 +256,13 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Row(
-                  children: <Widget>[
-                    Text(
-                      context.tr('misc.showing', <Object?>[students.length, students.length]),
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(color: context.tokens.mutedText),
-                    ),
-                  ],
-                ),
+              ListFooter(
+                shown: students.length,
+                total: total,
+                onShowAll: () {
+                  _all = true;
+                  _reload();
+                },
               ),
             ],
           );
@@ -271,7 +281,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
   }
 
   Future<void> _export() async {
-    final students = await _load();
+    final (students, _) = await _load(all: true);
     final table = ReportTable(
       title: context.tr('students.title'),
       columns: <String>['ID', 'Admission', 'Name', 'Class', 'Section', 'Phone', 'Status'],

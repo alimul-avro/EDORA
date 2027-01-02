@@ -58,6 +58,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(dataRevisionProvider, (_, __) => _load());
     final actor = ref.watch(authControllerProvider);
     final sections = ref.watch(sectionOptionsProvider).valueOrNull ?? const <LookupOption>[];
     final session = ref.watch(currentSessionProvider).valueOrNull;
@@ -107,7 +108,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
           : FutureBuilder<List<TimetableSlot>>(
               future: _future,
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) return const LoadingState();
+                if (snapshot.isFirstLoad) return const LoadingState();
                 if (snapshot.hasError) return ErrorState(message: describeError(context, snapshot.error!), onRetry: _load);
                 final slots = snapshot.data ?? const <TimetableSlot>[];
                 if (slots.isEmpty) return EmptyState(title: context.tr('timetable.empty'), icon: Icons.calendar_month_outlined);
