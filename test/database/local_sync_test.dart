@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:edora/core/database/app_database.dart';
 import 'package:edora/core/database/edora_sync.dart';
@@ -106,14 +107,28 @@ Future<void> _until(Future<bool> Function() ok) async {
   }
 }
 
+/// Free for TCP and UDP. Windows keeps whole ranges of ports for itself, for each of the two apart.
+Future<int> _freePort() async {
+  for (int wanted = 0;; wanted = 20000 + Random().nextInt(20000)) {
+    int port = wanted;
+    try {
+      final ServerSocket tcp = await ServerSocket.bind('127.0.0.1', wanted);
+      port = tcp.port;
+      await tcp.close();
+      (await RawDatagramSocket.bind('127.0.0.1', port, reuseAddress: false)).close();
+      return port;
+    } on SocketException catch (e) {
+      debugPrint('Port $port is not free: ${e.osError}');
+    }
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   AppDatabase.initFfi();
   late _Device pc, phone;
   setUp(() async {
-    final ServerSocket s = await ServerSocket.bind('127.0.0.1', 0);
-    final int port = s.port;
-    await s.close();
+    final int port = await _freePort();
     pc = _Device(false, port);
     phone = _Device(true, port);
     await pc.open();
