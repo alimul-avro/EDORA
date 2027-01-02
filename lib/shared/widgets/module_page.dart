@@ -16,6 +16,9 @@ class ModulePage extends StatelessWidget {
     this.scrollable = false,
   });
 
+  static const double narrowBelow = 720;
+  static const double narrowPadding = 14;
+
   final String title;
   final String? subtitle;
   final List<Widget> actions;
@@ -26,7 +29,7 @@ class ModulePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
-    final narrow = MediaQuery.sizeOf(context).width < 720;
+    final narrow = MediaQuery.sizeOf(context).width < narrowBelow;
     final titleColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -78,7 +81,7 @@ class ModulePage extends StatelessWidget {
     );
 
     return Padding(
-      padding: EdgeInsets.all(narrow ? 14 : 20),
+      padding: EdgeInsets.all(narrow ? narrowPadding : 20),
       child: body,
     );
   }
@@ -128,15 +131,60 @@ class PanelCard extends StatelessWidget {
   }
 }
 
-/// Compact horizontal metric strip used at the top of dashboards.
+/// Small number cards side by side: equal shares on a PC, one row to swipe on a phone so that the
+/// list below keeps its room.
 class MetricStrip extends StatelessWidget {
   const MetricStrip({super.key, required this.children});
+
+  static const double _gap = 10;
 
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(spacing: 10, runSpacing: 10, children: children);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final share = (constraints.maxWidth - _gap * (children.length - 1)) / children.length;
+        final width = share.clamp(140.0, 260.0);
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: IntrinsicHeight(
+            child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              for (final (i, child) in children.indexed)
+                Padding(
+                  padding: EdgeInsets.only(left: i == 0 ? 0 : _gap),
+                  child: SizedBox(width: width, child: child),
+                ),
+            ],
+          ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// A field in a page's toolbar: [width] on a PC, and on a phone a [share] of the row (after room
+/// for [beside], such as a button next to it) so that fields line up with the screen's edges.
+class ToolbarField extends StatelessWidget {
+  const ToolbarField({super.key, required this.width, required this.child, this.share = 1, this.beside = 0});
+
+  static const double _gap = 10;
+
+  final double width;
+  final double share;
+  final double beside;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context).width;
+    if (screen >= ModulePage.narrowBelow) return SizedBox(width: width, child: child);
+    final row = screen - 2 * ModulePage.narrowPadding;
+    final gaps = (1 / share).round() - 1;
+    return SizedBox(width: ((row - beside - (beside > 0 ? _gap : 0) - gaps * _gap) * share).floorToDouble(), child: child);
   }
 }
 
@@ -156,7 +204,7 @@ class DetailRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           SizedBox(
-            width: 150,
+            width: MediaQuery.sizeOf(context).width < ModulePage.narrowBelow ? 112 : 150,
             child: Text(
               label,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tokens.mutedText),

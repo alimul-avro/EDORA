@@ -339,8 +339,8 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[

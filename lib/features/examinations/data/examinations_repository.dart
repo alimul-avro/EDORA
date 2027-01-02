@@ -183,12 +183,16 @@ class ExaminationsRepository {
 
     final studentRows = await _db.db.rawQuery(
       '''
-      SELECT DISTINCT s.* FROM students s
+      SELECT s.*, c.name AS class_name, sec.name AS section_name FROM students s
       JOIN enrollments e ON e.student_id = s.id AND e.session_id = ?
+      LEFT JOIN classes c ON c.id = e.class_id
+      LEFT JOIN sections sec ON sec.id = e.section_id
       WHERE s.status != 'archived' ${sectionId == null ? '' : 'AND e.section_id = ?'}
+      ${exam.classId == null ? '' : 'AND (e.class_id = ? OR s.id IN (SELECT student_id FROM results WHERE exam_id = ?))'}
+      GROUP BY s.id
       ORDER BY e.roll_no IS NULL, e.roll_no, s.full_name
       ''',
-      <Object?>[exam.sessionId, if (sectionId != null) sectionId],
+      <Object?>[exam.sessionId, if (sectionId != null) sectionId, if (exam.classId != null) ...<Object?>[exam.classId, examId]],
     );
     final students = studentRows.map(Student.fromMap).toList(growable: false);
 

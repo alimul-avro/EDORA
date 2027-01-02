@@ -246,13 +246,14 @@ class _InvoiceTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final revision = ref.watch(dataRevisionProvider);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Wrap(
           spacing: 8,
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
-            SizedBox(width: 260, child: EdoraSearchBar(controller: search, hint: context.tr('action.search'), onChanged: (_) => onSearch())),
+            ToolbarField(width: 260, child: EdoraSearchBar(controller: search, hint: context.tr('action.search'), onChanged: (_) => onSearch())),
             for (final value in <String>['all', 'due', 'partial', 'paid'])
               ChoiceChip(
                 label: Text(value == 'all' ? context.tr('label.all') : context.tr('status.$value')),
@@ -274,6 +275,7 @@ class _InvoiceTab extends ConsumerWidget {
               final rows = snapshot.data ?? const <FeeInvoice>[];
               if (rows.isEmpty) return EmptyState(title: context.tr('fees.empty'), icon: Icons.receipt_long_outlined);
               return EdoraDataGrid<FeeInvoice>(
+                cardTitle: 1,
                 rows: rows,
                 rowActions: (invoice) => <Widget>[
                   if (canCollect && !invoice.isFullyPaid)

@@ -28,8 +28,10 @@ class MarksEntryScreen extends ConsumerStatefulWidget {
 class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
   MarksSheet? _sheet;
   SubjectMark? _subject;
-  final Map<int, TextEditingController> _controllers = <int, TextEditingController>{};
-  final Set<int> _absent = <int>{};
+
+  /// What the teacher typed, by student and subject, so that another subject can be opened before saving.
+  final Map<(int, int), TextEditingController> _controllers = <(int, int), TextEditingController>{};
+  final Set<(int, int)> _absent = <(int, int)>{};
   bool _loading = true;
   bool _saving = false;
   String? _error;
@@ -49,14 +51,14 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    if (_sheet == null) setState(() => _loading = true);
     try {
       final sheet = await ref.read(examinationsRepositoryProvider).marksSheet(examId: widget.examId);
       if (!mounted) return;
       setState(() {
         _sheet = sheet;
-        _subject = sheet.subjects.firstOrNull;
-        _applySubject();
+        _subject = sheet.subjects.where((s) => s.subjectId == _subject?.subjectId).firstOrNull ?? sheet.subjects.firstOrNull;
+        _fill(sheet);
         _loading = false;
         _error = null;
       });
@@ -69,50 +71,64 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
     }
   }
 
-  void _applySubject() {
-    final sheet = _sheet;
-    final subject = _subject;
-    if (sheet == null || subject == null) return;
+  void _fill(MarksSheet sheet) {
     for (final controller in _controllers.values) {
       controller.dispose();
     }
     _controllers.clear();
     _absent.clear();
-    for (final student in sheet.students) {
-      final mark = sheet.markFor(student.id, subject.subjectId);
-      _controllers[student.id] = TextEditingController(
-        text: mark?.marks == null ? '' : mark!.marks!.toStringAsFixed(mark.marks! % 1 == 0 ? 0 : 2),
-      );
-      if (mark?.isAbsent ?? false) _absent.add(student.id);
+    for (final subject in sheet.subjects) {
+      for (final student in sheet.students) {
+        final key = (student.id, subject.subjectId);
+        final mark = sheet.markFor(student.id, subject.subjectId);
+        _controllers[key] = TextEditingController(text: _textOf(mark));
+        if (mark?.isAbsent ?? false) _absent.add(key);
+      }
     }
+  }
+
+  static String _textOf(SubjectMark? mark) {
+    final marks = mark?.marks;
+    if (marks == null || mark!.isAbsent) return '';
+    return marks.toStringAsFixed(marks % 1 == 0 ? 0 : 2);
+  }
+
+  /// Only the marks that differ from the loaded ones. The others can be newer on another
+  /// teacher's device, and saving them again would bring back the old ones.
+  List<MarkEntry> _unsaved() {
+    final sheet = _sheet;
+    if (sheet == null) return const <MarkEntry>[];
+    return <MarkEntry>[
+      for (final MapEntry(key: (studentId, subjectId), value: controller) in _controllers.entries)
+        if (_entryOf(sheet, studentId, subjectId, controller.text.trim()) case final entry?) entry,
+    ];
+  }
+
+  MarkEntry? _entryOf(MarksSheet sheet, int studentId, int subjectId, String text) {
+    final absent = _absent.contains((studentId, subjectId));
+    final before = sheet.markFor(studentId, subjectId);
+    if (absent ? (before?.isAbsent ?? false) : text.isEmpty || text == _textOf(before)) return null;
+    return MarkEntry(
+      studentId: studentId,
+      subjectId: subjectId,
+      marks: absent ? 0 : Validators.parseAmount(text),
+      isAbsent: absent,
+    );
   }
 
   Future<void> _save() async {
     final actor = ref.read(authControllerProvider);
-    final subject = _subject;
-    if (actor == null || subject == null) return;
-    final entries = <MarkEntry>[];
-    for (final student in _sheet!.students) {
-      final text = _controllers[student.id]?.text.trim() ?? '';
-      final absent = _absent.contains(student.id);
-      if (text.isEmpty && !absent) continue;
-      entries.add(
-        MarkEntry(
-          studentId: student.id,
-          subjectId: subject.subjectId,
-          marks: absent ? 0 : Validators.parseAmount(text),
-          isAbsent: absent,
-        ),
-      );
-    }
-    if (entries.isEmpty) return;
+    if (actor == null || _subject == null) return;
+    final entries = _unsaved();
+    if (entries.isEmpty) return showToast(context, context.tr('exams.marksSaved'));
     setState(() => _saving = true);
     try {
       await ref.read(examinationsRepositoryProvider).saveMarks(actor, examId: widget.examId, entries: entries);
       if (!mounted) return;
       showToast(context, context.tr('exams.marksSaved'));
-      bumpDataFrom(ref);
       await _load();
+      if (!mounted) return;
+      bumpDataFrom(ref);
     } on Object catch (error) {
       if (!mounted) return;
       showToast(context, describeError(context, error), error: true);
@@ -126,6 +142,11 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
     final sheet = _sheet;
     final actor = ref.watch(authControllerProvider);
     final canEnter = actor?.can(Perm.examsMarks) ?? false;
+    final narrow = MediaQuery.sizeOf(context).width < ModulePage.narrowBelow;
+    // Another device can change these marks while they are open.
+    ref.listen(dataRevisionProvider, (_, __) {
+      if (!_loading && !_saving && _unsaved().isEmpty) _load();
+    });
 
     return ModulePage(
       title: context.tr('exams.marksEntry'),
@@ -144,9 +165,12 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
             onPressed: _subject == null ? null : _save,
           ),
       ],
-      toolbar: Row(
+      toolbar: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: <Widget>[
-          SizedBox(
+          ToolbarField(
             width: 240,
             child: DropdownButtonFormField<int>(
               initialValue: _subject?.subjectId,
@@ -159,12 +183,10 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
               onChanged: (value) {
                 setState(() {
                   _subject = sheet?.subjects.firstWhere((s) => s.subjectId == value, orElse: () => sheet.subjects.first);
-                  _applySubject();
                 });
               },
             ),
           ),
-          const SizedBox(width: 12),
           if (_subject != null)
             Text(
               '${context.tr('exams.fullMark')} ${context.fmt.number(_subject!.fullMark, decimals: 0)} · '
@@ -192,13 +214,14 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
                             separatorBuilder: (context, index) => const Divider(height: 1),
                             itemBuilder: (context, index) {
                               final student = sheet.students[index];
-                              final absent = _absent.contains(student.id);
+                              final key = (student.id, _subject!.subjectId);
+                              final absent = _absent.contains(key);
                               return Padding(
                                 padding: const EdgeInsets.symmetric(vertical: 6),
                                 child: Row(
                                   children: <Widget>[
                                     SizedBox(
-                                      width: 34,
+                                      width: narrow ? 24 : 34,
                                       child: Text(
                                         student.fullName.isEmpty ? '${index + 1}' : '${index + 1}',
                                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -209,15 +232,17 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
                                     Expanded(
                                       child: Row(
                                         children: <Widget>[
-                                          InitialsAvatar(name: student.fullName, size: 28),
-                                          const SizedBox(width: 8),
+                                          if (!narrow) ...<Widget>[
+                                            InitialsAvatar(name: student.fullName, size: 28),
+                                            const SizedBox(width: 8),
+                                          ],
                                           Expanded(
                                             child: Column(
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
                                                 Text(student.fullName, style: Theme.of(context).textTheme.bodyMedium),
                                                 Text(
-                                                  '${student.studentUid} · ${student.classLabel}',
+                                                  narrow || student.className == null ? student.studentUid : '${student.studentUid} · ${student.classLabel}',
                                                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                                         color: context.tokens.mutedText,
                                                       ),
@@ -229,9 +254,10 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
                                       ),
                                     ),
                                     SizedBox(
-                                      width: 90,
+                                      width: narrow ? 72 : 90,
                                       child: TextField(
-                                        controller: _controllers[student.id],
+                                        key: ValueKey<(int, int)>(key),
+                                        controller: _controllers[key],
                                         enabled: canEnter && !absent,
                                         textAlign: TextAlign.right,
                                         keyboardType: TextInputType.number,
@@ -245,9 +271,9 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
                                       onSelected: canEnter
                                           ? (value) => setState(() {
                                                 if (value) {
-                                                  _absent.add(student.id);
+                                                  _absent.add(key);
                                                 } else {
-                                                  _absent.remove(student.id);
+                                                  _absent.remove(key);
                                                 }
                                               })
                                           : null,

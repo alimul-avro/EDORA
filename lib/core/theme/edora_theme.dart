@@ -122,10 +122,17 @@ abstract final class EdoraTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: EdoraColors.primary,
+          foregroundColor: isDark ? EdoraColors.secondary : EdoraColors.primary,
           textStyle: textTheme.labelLarge,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
+      ),
+      tabBarTheme: TabBarThemeData(
+        // The brand navy can't be read on the dark surface.
+        labelColor: isDark ? EdoraColors.secondary : EdoraColors.primary,
+        unselectedLabelColor: tokens.mutedText,
+        indicatorColor: EdoraColors.secondary,
+        dividerColor: tokens.border,
       ),
       chipTheme: ChipThemeData(
         backgroundColor: tokens.surfaceAlt,

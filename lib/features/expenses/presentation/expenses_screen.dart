@@ -85,9 +85,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
+              MetricStrip(
                 children: <Widget>[
                   MetricCard(
                     label: context.tr('expenses.thisMonth'),
@@ -111,6 +109,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                     ? EmptyState(title: context.tr('expenses.empty'), icon: Icons.receipt_long_outlined)
                     : EdoraDataGrid<Expense>(
                         rows: data.rows,
+                        cardTitle: 1,
                         rowActions: (expense) => <Widget>[
                           if (canManage)
                             IconButton(

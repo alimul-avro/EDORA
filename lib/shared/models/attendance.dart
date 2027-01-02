@@ -22,6 +22,18 @@ class AttendanceEntry {
 
   bool get isMarked => status != null;
 
+  /// The marked entries of [edited] that differ from what was [loaded]. Saving only these keeps what
+  /// another teacher changed on another device in the meantime.
+  static List<AttendanceEntry> changed(List<AttendanceEntry> loaded, List<AttendanceEntry> edited) {
+    final before = <int, AttendanceEntry>{for (final entry in loaded) entry.personId: entry};
+    return <AttendanceEntry>[
+      for (final entry in edited)
+        if (entry.isMarked &&
+            (entry.status != before[entry.personId]?.status || entry.remarks != before[entry.personId]?.remarks))
+          entry,
+    ];
+  }
+
   AttendanceEntry copyWith({String? status, String? remarks}) => AttendanceEntry(
         personId: personId,
         name: name,

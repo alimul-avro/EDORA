@@ -62,6 +62,7 @@ class _ExaminationsScreenState extends ConsumerState<ExaminationsScreen> {
           }
           return EdoraDataGrid<Examination>(
             rows: exams,
+            actionsWidth: 148,
             rowActions: (exam) => <Widget>[
               IconButton(
                 icon: const Icon(Icons.list_alt_outlined, size: 17),

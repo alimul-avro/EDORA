@@ -18,7 +18,7 @@ class EdoraLogo extends ConsumerWidget {
     super.key,
     this.size = 34,
     this.variant = EdoraLogoVariant.full,
-    this.onDark = false,
+    this.onDark,
     this.monochrome = false,
     this.showTagline = true,
     this.customAsset,
@@ -27,8 +27,8 @@ class EdoraLogo extends ConsumerWidget {
   final double size;
   final EdoraLogoVariant variant;
 
-  /// Reversed treatment for the navy sidebar / dark theme.
-  final bool onDark;
+  /// Reversed treatment for the navy sidebar. Follows the theme when it is not given.
+  final bool? onDark;
   final bool monochrome;
   final bool showTagline;
   final String? customAsset;
@@ -36,6 +36,7 @@ class EdoraLogo extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
+    final onDark = this.onDark ?? Theme.of(context).brightness == Brightness.dark;
     final configured = customAsset ??
         (onDark
             ? (settings.brandLogoLight.isNotEmpty ? settings.brandLogoDark : '')
@@ -48,9 +49,9 @@ class EdoraLogo extends ConsumerWidget {
           ? Image.asset(
               assetPath,
               fit: BoxFit.contain,
-              errorBuilder: (context, error, stack) => _paintedMark(),
+              errorBuilder: (context, error, stack) => _paintedMark(onDark),
             )
-          : _paintedMark(),
+          : _paintedMark(onDark),
     );
 
     if (variant == EdoraLogoVariant.symbol) return mark;
@@ -100,7 +101,7 @@ class EdoraLogo extends ConsumerWidget {
     );
   }
 
-  Widget _paintedMark() => CustomPaint(
+  Widget _paintedMark(bool onDark) => CustomPaint(
         painter: EdoraMarkPainter(onDark: onDark, monochrome: monochrome),
         size: Size.square(size),
       );

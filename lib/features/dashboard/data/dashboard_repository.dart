@@ -55,15 +55,22 @@ class DashboardRepository {
       <Object?>[Formatters.isoDate(monthStart), Formatters.isoDate(monthEnd)],
     )).first;
 
-    // Collection trend: last six months, grouped by payment month.
-    final trendRows = await _db.db.rawQuery('''
+    // Collection trend: the last six months, also those without a payment.
+    final months = <String>[
+      for (var back = 5; back >= 0; back--) Formatters.isoDate(DateTime(now.year, now.month - back)).substring(0, 7),
+    ];
+    final trendRows = await _db.db.rawQuery(
+      '''
       SELECT substr(paid_on, 1, 7) AS month, COALESCE(SUM(amount), 0) AS total
-      FROM fee_payments WHERE is_reversed = 0
-      GROUP BY month ORDER BY month DESC LIMIT 6
-    ''');
-    final trend = trendRows.reversed
-        .map((row) => MetricPoint(label: asString(row['month']), value: asDouble(row['total'])))
-        .toList(growable: false);
+      FROM fee_payments WHERE is_reversed = 0 AND paid_on BETWEEN ? AND ?
+      GROUP BY month
+      ''',
+      <Object?>['${months.first}-01', Formatters.isoDate(monthEnd)],
+    );
+    final paidIn = <String, double>{for (final row in trendRows) asString(row['month']): asDouble(row['total'])};
+    final trend = paidIn.isEmpty
+        ? const <MetricPoint>[]
+        : <MetricPoint>[for (final month in months) MetricPoint(label: month, value: paidIn[month] ?? 0)];
 
     final classRows = await _db.db.rawQuery('''
       SELECT c.name, COUNT(s.id) AS students
