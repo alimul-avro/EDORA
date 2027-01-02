@@ -16,20 +16,39 @@
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0F2858?style=flat-square&logo=windows11&logoColor=white" alt="Windows 10 and 11 x64">
   <img src="https://img.shields.io/badge/Android-verified%20on%20API%2036-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android verified on API 36">
   <img src="https://img.shields.io/badge/Flutter-3.50-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Built with Flutter 3.50">
-  <img src="https://img.shields.io/badge/Tests-60%20passing-0D9488?style=flat-square" alt="60 tests passing">
+  <img src="https://img.shields.io/badge/Tests-75%20passing-0D9488?style=flat-square" alt="75 tests passing">
   <img src="https://img.shields.io/badge/Offline--first-local%20SQLite-0D9488?style=flat-square" alt="Offline-first with local SQLite">
 </p>
 
 <p align="center">
   <a href="https://github.com/alimul-avro/EDORA/releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Windows-0F2858?style=for-the-badge&logo=windows11&logoColor=white" alt="Download EDORA for Windows"></a>
-  <a href="#build-from-source"><img src="https://img.shields.io/badge/Android-Build%20from%20source-0D9488?style=for-the-badge&logo=android&logoColor=white" alt="Build EDORA for Android from source"></a>
+  <a href="https://github.com/alimul-avro/EDORA/releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Android-0D9488?style=for-the-badge&logo=android&logoColor=white" alt="Download EDORA for Android"></a>
 </p>
 
 <p align="center">
-  <sub>Windows x64 portable zip on GitHub Releases &nbsp;·&nbsp; Android from the same Flutter project &nbsp;·&nbsp; 60/60 tests passing &nbsp;·&nbsp; English &amp; বাংলা</sub>
+  <sub>Windows portable zip and signed Android APK &nbsp;·&nbsp; 75/75 tests passing &nbsp;·&nbsp; English &amp; বাংলা</sub>
 </p>
 
 ---
+
+<!-- intro:start -->
+## Meet EDORA
+
+EDORA is the whole school office in one app. Students, attendance, exams, fees and payroll share one local database that stays in step, in English and বাংলা.
+
+<table>
+<tr>
+<td width="33%" valign="top"><strong>Every student, one record</strong><br />Admissions, guardians, classes and sections, with import from CSV.</td>
+<td width="33%" valign="top"><strong>Attendance and exams</strong><br />Daily attendance, marks, results and PDF report cards.</td>
+<td width="33%" valign="top"><strong>Fees to the last taka</strong><br />Invoices, discounts, partial payments, receipts and payroll with payslips.</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><strong>The right access for each person</strong><br />Roles and permissions, hashed passwords and an audit log.</td>
+<td width="33%" valign="top"><strong>In step on every device</strong><br />Encrypted sync between your own PCs and phones over your own Wi-Fi. No account, no server. Off until you turn it on.</td>
+<td width="33%" valign="top"><strong>Private, and up to date</strong><br />No connection until you allow it. Signed updates can install by themselves.</td>
+</tr>
+</table>
+<!-- intro:end -->
 
 <!-- tour:start (made from the release notes and the tour on alimul-avro.github.io, so edit it there) -->
 ## What's new in v1.2.0
@@ -177,7 +196,7 @@ EDORA replaces scattered registers and spreadsheets with one local school databa
 
 ## Verification
 
-- **60 / 60** automated tests pass (`flutter test --reporter expanded`, Flutter 3.50.0).
+- **75 / 75** automated tests pass (`flutter test --reporter expanded`, Flutter 3.50.0).
 - Windows x64 release build and Android release APK (68.3 MB) were built on the main PC; the APK was installed on a vivo V2446 running Android 16 (API 36).
 - Full details: [docs/MAIN_PC_BUILD_REPORT.md](docs/MAIN_PC_BUILD_REPORT.md) and [docs/IMPLEMENTATION_REPORT.md](docs/IMPLEMENTATION_REPORT.md).
 
