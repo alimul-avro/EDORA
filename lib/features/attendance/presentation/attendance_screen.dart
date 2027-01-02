@@ -9,6 +9,7 @@ import '../../../core/security/permissions.dart';
 import '../../../core/theme/edora_colors.dart';
 import '../../../shared/models/academic.dart';
 import '../../../shared/models/attendance.dart';
+import '../../../shared/widgets/leave_guard.dart';
 import '../../../shared/widgets/module_page.dart';
 import '../../../shared/widgets/primitives.dart';
 import '../../academics/presentation/academics_providers.dart';
@@ -33,11 +34,19 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   bool _loading = true;
   bool _saving = false;
   String? _error;
+  late final LeaveGuard _guard = ref.read(leaveGuardProvider);
 
   @override
   void initState() {
     super.initState();
+    _guard.hold(_mayLeaveSheet);
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _guard.release(_mayLeaveSheet);
+    super.dispose();
   }
 
   List<AttendanceEntry> get _unsaved => AttendanceEntry.changed(_loaded, _entries);

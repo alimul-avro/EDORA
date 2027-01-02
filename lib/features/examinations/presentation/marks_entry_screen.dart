@@ -10,6 +10,7 @@ import '../../../core/repositories.dart';
 import '../../../core/security/permissions.dart';
 import '../../../core/utils/validators.dart';
 import '../../../shared/models/examination.dart';
+import '../../../shared/widgets/leave_guard.dart';
 import '../../../shared/widgets/module_page.dart';
 import '../../../shared/widgets/primitives.dart';
 import '../../authentication/presentation/auth_providers.dart';
@@ -35,20 +36,33 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
   bool _loading = true;
   bool _saving = false;
   String? _error;
+  late final LeaveGuard _guard = ref.read(leaveGuardProvider);
 
   @override
   void initState() {
     super.initState();
+    _guard.hold(_mayLeave);
     _load();
   }
 
   @override
   void dispose() {
+    _guard.release(_mayLeave);
     for (final controller in _controllers.values) {
       controller.dispose();
     }
     super.dispose();
   }
+
+  /// Asks before marks that were not saved yet are dropped.
+  Future<bool> _mayLeave() async =>
+      _unsaved().isEmpty ||
+      await showConfirmDialog(
+        context,
+        title: context.tr('misc.unsavedTitle'),
+        message: context.tr('misc.unsavedMessage'),
+        confirmLabel: context.tr('misc.discard'),
+      );
 
   Future<void> _load() async {
     if (_sheet == null) setState(() => _loading = true);

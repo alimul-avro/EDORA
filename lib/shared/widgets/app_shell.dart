@@ -113,30 +113,38 @@ class AppShell extends ConsumerWidget {
         for (final entry in group.entries)
           if (const <String>['/dashboard', '/students', '/attendance', '/fees'].contains(entry.path)) entry,
     ];
-    return Scaffold(
-      body: content,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _bottomIndex(bottomEntries),
-        onDestinationSelected: (index) {
-          if (index == bottomEntries.length) {
-            _showMoreSheet(context, visibleGroups);
-          } else {
-            context.go(bottomEntries[index].path);
-          }
-        },
-        destinations: <Widget>[
-          for (final entry in bottomEntries)
+    // The Back key goes to the first screen before it closes the app.
+    final home = visibleGroups.firstOrNull?.entries.first.path ?? location;
+    return PopScope(
+      canPop: location == home,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) context.go(home);
+      },
+      child: Scaffold(
+        body: content,
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _bottomIndex(bottomEntries),
+          onDestinationSelected: (index) {
+            if (index == bottomEntries.length) {
+              _showMoreSheet(context, visibleGroups);
+            } else {
+              context.go(bottomEntries[index].path);
+            }
+          },
+          destinations: <Widget>[
+            for (final entry in bottomEntries)
+              NavigationDestination(
+                icon: Icon(entry.icon),
+                selectedIcon: Icon(entry.icon, color: EdoraColors.secondary),
+                label: context.tr(entry.labelKey),
+              ),
             NavigationDestination(
-              icon: Icon(entry.icon),
-              selectedIcon: Icon(entry.icon, color: EdoraColors.secondary),
-              label: context.tr(entry.labelKey),
+              icon: const Icon(Icons.menu),
+              selectedIcon: const Icon(Icons.menu, color: EdoraColors.secondary),
+              label: context.tr('nav.more'),
             ),
-          NavigationDestination(
-            icon: const Icon(Icons.menu),
-            selectedIcon: const Icon(Icons.menu, color: EdoraColors.secondary),
-            label: context.tr('nav.more'),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
