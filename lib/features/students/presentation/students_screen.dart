@@ -82,7 +82,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         runSpacing: 8,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: <Widget>[
-          SizedBox(
+          ToolbarField(
             width: 280,
             child: EdoraSearchBar(
               controller: _search,
@@ -90,8 +90,10 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
               onChanged: (value) => _reload(),
             ),
           ),
-          SizedBox(
+          ToolbarField(
             width: 150,
+            share: 0.5,
+            beside: 48,
             child: DropdownButtonFormField<String>(
               initialValue: _status,
               isExpanded: true,
@@ -107,8 +109,10 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
               },
             ),
           ),
-          SizedBox(
+          ToolbarField(
             width: 170,
+            share: 0.5,
+            beside: 48,
             child: DropdownButtonFormField<int?>(
               initialValue: _classId,
               isExpanded: true,

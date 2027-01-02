@@ -28,6 +28,22 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
   int? _sectionId;
   Future<List<TimetableSlot>>? _future;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openFirst());
+  }
+
+  /// Shows the first section's routine right away instead of an empty page.
+  Future<void> _openFirst() async {
+    final sections = await ref.read(sectionOptionsProvider.future);
+    if (!mounted) return;
+    await ref.read(currentSessionProvider.future);
+    if (!mounted || _sectionId != null || sections.isEmpty) return;
+    _sectionId = sections.first.id;
+    _load();
+  }
+
   void _load() {
     final sectionId = _sectionId;
     final session = ref.read(currentSessionProvider).valueOrNull;
@@ -65,8 +81,9 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
       ],
       toolbar: Row(
         children: <Widget>[
-          SizedBox(
+          ToolbarField(
             width: 260,
+            beside: 48,
             child: DropdownButtonFormField<int>(
               initialValue: _sectionId,
               isExpanded: true,

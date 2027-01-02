@@ -71,7 +71,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
           });
           return;
         }
-        final sectionId = _sectionId ?? (ref.read(sectionOptionsProvider).valueOrNull ?? const <LookupOption>[]).firstOrNull?.id;
+        final sectionId = _sectionId ?? (await ref.read(sectionOptionsProvider.future)).firstOrNull?.id;
         _sectionId = sectionId;
         entries = sectionId == null
             ? const <AttendanceEntry>[]
@@ -129,6 +129,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     ref.listen(dataRevisionProvider, (_, __) {
       if (!_loading && !_saving && _unsaved.isEmpty) _load(quiet: true);
     });
+    final narrow = MediaQuery.sizeOf(context).width < ModulePage.narrowBelow;
     final markedCount = _entries.where((e) => e.status != null).length;
 
     return ModulePage(
@@ -181,7 +182,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
             label: Text(context.fmt.date(_date)),
           ),
           if (!_employees)
-            SizedBox(
+            ToolbarField(
               width: 210,
               child: DropdownButtonFormField<int>(
                 key: ValueKey<int>(_sheetKey),
@@ -227,9 +228,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                             separatorBuilder: (context, index) => const Divider(height: 1),
                             itemBuilder: (context, index) {
                               final entry = _entries[index];
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 6),
-                                child: Row(
+                              final person = Row(
                                   children: <Widget>[
                                     SizedBox(
                                       width: 34,
@@ -257,9 +256,21 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                                         ],
                                       ),
                                     ),
-                                    _statusSelector(index, entry, actor),
+                                    if (!narrow) _statusSelector(index, entry, actor),
                                   ],
-                                ),
+                              );
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 6),
+                                child: narrow
+                                    ? Column(
+                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        children: <Widget>[
+                                          person,
+                                          const SizedBox(height: 6),
+                                          _statusSelector(index, entry, actor, wide: true),
+                                        ],
+                                      )
+                                    : person,
                               );
                             },
                           ),
@@ -292,12 +303,11 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     );
   }
 
-  Widget _statusSelector(int index, AttendanceEntry entry, AuthContext? actor) {
+  /// The four choices; [wide] spreads them over the row, for a thumb.
+  Widget _statusSelector(int index, AttendanceEntry entry, AuthContext? actor, {bool wide = false}) {
     const statuses = <String>['present', 'absent', 'late', 'leave'];
     final allowed = actor?.can(Perm.attendanceMark) ?? false;
-    return Wrap(
-      spacing: 4,
-      children: <Widget>[
+    final choices = <Widget>[
         for (final status in statuses)
           InkWell(
             borderRadius: BorderRadius.circular(6),
@@ -310,7 +320,8 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                     })
                 : null,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              alignment: wide ? Alignment.center : null,
+              padding: EdgeInsets.symmetric(horizontal: wide ? 2 : 9, vertical: wide ? 10 : 5),
               decoration: BoxDecoration(
                 color: entry.status == status
                     ? context.tokens.forStatus(status).withValues(alpha: 0.16)
@@ -328,6 +339,14 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
               ),
             ),
           ),
+    ];
+    if (!wide) return Wrap(spacing: 4, children: choices);
+    return Row(
+      children: <Widget>[
+        for (final (i, choice) in choices.indexed) ...<Widget>[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(child: choice),
+        ],
       ],
     );
   }

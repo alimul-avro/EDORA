@@ -35,7 +35,7 @@ class MiniLineChart extends StatelessWidget {
           line: EdoraColors.secondary,
           fill: EdoraColors.secondary.withValues(alpha: 0.14),
           grid: tokens.chartGrid,
-          labelColor: tokens.mutedText,
+          labelStyle: (Theme.of(context).textTheme.labelSmall ?? const TextStyle()).copyWith(fontSize: 10, color: tokens.mutedText),
           textDirection: Directionality.of(context),
         ),
       ),
@@ -49,7 +49,7 @@ class _LineChartPainter extends CustomPainter {
     required this.line,
     required this.fill,
     required this.grid,
-    required this.labelColor,
+    required this.labelStyle,
     required this.textDirection,
   });
 
@@ -57,7 +57,7 @@ class _LineChartPainter extends CustomPainter {
   final Color line;
   final Color fill;
   final Color grid;
-  final Color labelColor;
+  final TextStyle labelStyle;
   final TextDirection textDirection;
 
   @override
@@ -109,7 +109,7 @@ class _LineChartPainter extends CustomPainter {
       final y = chartHeight - (points[i].value / top) * (chartHeight - 8) - 4;
       canvas.drawCircle(Offset(x, y), 3, Paint()..color = line);
       final painter = TextPainter(
-        text: TextSpan(text: _shortLabel(points[i].label), style: TextStyle(fontSize: 9, color: labelColor)),
+        text: TextSpan(text: _shortLabel(points[i].label), style: labelStyle),
         textDirection: textDirection,
       )..layout();
       painter.paint(
@@ -130,7 +130,7 @@ class _LineChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _LineChartPainter oldDelegate) =>
-      oldDelegate.points != points || oldDelegate.line != line;
+      oldDelegate.points != points || oldDelegate.line != line || oldDelegate.grid != grid || oldDelegate.labelStyle != labelStyle;
 }
 
 class BarChart extends StatelessWidget {
@@ -173,6 +173,8 @@ class BarChart extends StatelessWidget {
                         heightFactor: maxValue == 0 ? 0.02 : (item.students / maxValue).clamp(0.02, 1),
                         alignment: Alignment.bottomCenter,
                         child: Container(
+                          // One or two classes should still look like bars, not like a wall.
+                          constraints: const BoxConstraints(maxWidth: 56),
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
                               begin: Alignment.bottomCenter,

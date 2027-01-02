@@ -142,6 +142,7 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
     final sheet = _sheet;
     final actor = ref.watch(authControllerProvider);
     final canEnter = actor?.can(Perm.examsMarks) ?? false;
+    final narrow = MediaQuery.sizeOf(context).width < ModulePage.narrowBelow;
     // Another device can change these marks while they are open.
     ref.listen(dataRevisionProvider, (_, __) {
       if (!_loading && !_saving && _unsaved().isEmpty) _load();
@@ -164,9 +165,12 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
             onPressed: _subject == null ? null : _save,
           ),
       ],
-      toolbar: Row(
+      toolbar: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: <Widget>[
-          SizedBox(
+          ToolbarField(
             width: 240,
             child: DropdownButtonFormField<int>(
               initialValue: _subject?.subjectId,
@@ -183,7 +187,6 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
               },
             ),
           ),
-          const SizedBox(width: 12),
           if (_subject != null)
             Text(
               '${context.tr('exams.fullMark')} ${context.fmt.number(_subject!.fullMark, decimals: 0)} · '
@@ -218,7 +221,7 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
                                 child: Row(
                                   children: <Widget>[
                                     SizedBox(
-                                      width: 34,
+                                      width: narrow ? 24 : 34,
                                       child: Text(
                                         student.fullName.isEmpty ? '${index + 1}' : '${index + 1}',
                                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -229,15 +232,17 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
                                     Expanded(
                                       child: Row(
                                         children: <Widget>[
-                                          InitialsAvatar(name: student.fullName, size: 28),
-                                          const SizedBox(width: 8),
+                                          if (!narrow) ...<Widget>[
+                                            InitialsAvatar(name: student.fullName, size: 28),
+                                            const SizedBox(width: 8),
+                                          ],
                                           Expanded(
                                             child: Column(
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
                                                 Text(student.fullName, style: Theme.of(context).textTheme.bodyMedium),
                                                 Text(
-                                                  '${student.studentUid} · ${student.classLabel}',
+                                                  narrow || student.className == null ? student.studentUid : '${student.studentUid} · ${student.classLabel}',
                                                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                                         color: context.tokens.mutedText,
                                                       ),
@@ -249,7 +254,7 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
                                       ),
                                     ),
                                     SizedBox(
-                                      width: 90,
+                                      width: narrow ? 72 : 90,
                                       child: TextField(
                                         key: ValueKey<(int, int)>(key),
                                         controller: _controllers[key],

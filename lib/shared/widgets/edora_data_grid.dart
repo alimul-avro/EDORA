@@ -10,11 +10,11 @@ class GridColumn<T> {
     required this.label,
     required this.value,
     this.cell,
-    this.width = 160,
+    double? width,
     this.numeric = false,
     this.sortValue,
     this.flex = 0,
-  });
+  }) : width = width ?? (flex > 0 ? 110 : 160);
 
   final String label;
   final String Function(T row) value;
@@ -44,6 +44,7 @@ class EdoraDataGrid<T> extends StatefulWidget {
     this.dense = false,
     this.emptyMessage,
     this.actionsWidth = 100,
+    this.cardTitle = 0,
   });
 
   final List<GridColumn<T>> columns;
@@ -56,6 +57,9 @@ class EdoraDataGrid<T> extends StatefulWidget {
   /// Room kept for [rowActions]; 100 fits two icon buttons, also at their larger touch size.
   final double actionsWidth;
 
+  /// The column that heads each card on a phone.
+  final int cardTitle;
+
   @override
   State<EdoraDataGrid<T>> createState() => _EdoraDataGridState<T>();
 }
@@ -65,6 +69,9 @@ class _EdoraDataGridState<T> extends State<EdoraDataGrid<T>> {
   bool _ascending = true;
 
   static const double _sidePadding = 10;
+
+  /// Keeps a right-aligned number apart from the text in the next column.
+  static const double _columnGap = 12;
   final ScrollController _horizontal = ScrollController();
   final ScrollController _vertical = ScrollController();
 
@@ -120,73 +127,21 @@ class _EdoraDataGridState<T> extends State<EdoraDataGrid<T>> {
     if (isNarrow) {
       return LayoutBuilder(
         builder: (context, constraints) {
-          final cards = <Widget>[
-            for (final row in rows)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Material(
-                  color: tokens.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: widget.onTap == null ? null : () => widget.onTap!(row),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: tokens.border),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Row(
-                            children: <Widget>[
-                              Expanded(child: _cellWidget(widget.columns.first, row, isPrimary: true)),
-                              if (widget.rowActions != null) ...widget.rowActions!(row),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 14,
-                            runSpacing: 4,
-                            children: <Widget>[
-                              for (final column in widget.columns.skip(1))
-                                InkWell(
-                                  onTap: widget.onTap == null ? null : () => widget.onTap!(row),
-                                  child: SizedBox(
-                                    width: 140,
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: <Widget>[
-                                        Text(
-                                          column.label,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelSmall
-                                              ?.copyWith(color: tokens.mutedText, fontSize: 10),
-                                        ),
-                                        _cellWidget(column, row),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ];
-          if (constraints.hasBoundedHeight) {
-            return ListView(children: cards);
-          }
-          return Column(children: cards);
+          // Inside the card's padding and border, two or more columns with 14 between them.
+          final inner = (constraints.hasBoundedWidth ? constraints.maxWidth : 320.0) - 26;
+          final columns = math.max(2, inner ~/ 170);
+          final width = ((inner - 14 * (columns - 1)) / columns).floorToDouble();
+          final bounded = constraints.hasBoundedHeight;
+          return ListView.builder(
+            shrinkWrap: !bounded,
+            physics: bounded ? null : const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            itemCount: rows.length,
+            itemBuilder: (context, index) => _card(rows[index], width),
+          );
         },
       );
     }
-
     // Columns can only share the spare width when the table itself has a known
     // width, so the header and the rows sit together in one sideways scroller
     // that is never narrower than the columns need.
@@ -227,10 +182,66 @@ class _EdoraDataGridState<T> extends State<EdoraDataGrid<T>> {
     );
   }
 
+  /// One row as a card, for phones.
+  Widget _card(T row, double columnWidth) {
+    final tokens = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: widget.onTap == null ? null : () => widget.onTap!(row),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: tokens.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Expanded(child: _cellWidget(widget.columns[widget.cardTitle], row, isPrimary: true, inCard: true)),
+                    if (widget.rowActions != null) ...widget.rowActions!(row),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 14,
+                  runSpacing: 6,
+                  children: <Widget>[
+                    for (final (i, column) in widget.columns.indexed)
+                      if (i != widget.cardTitle)
+                      SizedBox(
+                        width: columnWidth,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              column.label,
+                              style: Theme.of(context).textTheme.labelSmall?.copyWith(color: tokens.mutedText, fontSize: 10),
+                            ),
+                            _cellWidget(column, row, inCard: true),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   double get _minTableWidth {
     var width = 2 * _sidePadding;
     for (final column in widget.columns) {
-      width += column.width;
+      width += column.width + _columnGap;
     }
     if (widget.rowActions != null) width += widget.actionsWidth;
     return width;
@@ -238,9 +249,12 @@ class _EdoraDataGridState<T> extends State<EdoraDataGrid<T>> {
 
   /// Puts [child] in the column's share of the table, the same for the header
   /// and every row so that they line up.
-  Widget _slot(GridColumn<T> column, Widget child) => column.flex > 0
-      ? Expanded(flex: column.flex, child: child)
-      : SizedBox(width: column.width, child: child);
+  Widget _slot(GridColumn<T> column, Widget child) {
+    final padded = Padding(padding: const EdgeInsets.only(right: _columnGap), child: child);
+    return column.flex > 0
+        ? Expanded(flex: column.flex, child: padded)
+        : SizedBox(width: column.width + _columnGap, child: padded);
+  }
 
   Widget _headerRow() {
     return Container(
@@ -311,11 +325,13 @@ class _EdoraDataGridState<T> extends State<EdoraDataGrid<T>> {
     );
   }
 
-  Widget _cellWidget(GridColumn<T> column, T row, {bool isPrimary = false}) {
+  Widget _cellWidget(GridColumn<T> column, T row, {bool isPrimary = false, bool inCard = false}) {
+    // Numbers line up on the right in a table, but sit under their label in a card.
+    final right = column.numeric && !inCard;
     final built = column.cell?.call(row) ??
         Text(
           column.value(row),
-          textAlign: column.numeric ? TextAlign.right : TextAlign.left,
+          textAlign: right ? TextAlign.right : TextAlign.left,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: isPrimary
@@ -323,7 +339,7 @@ class _EdoraDataGridState<T> extends State<EdoraDataGrid<T>> {
               : Theme.of(context).textTheme.bodyMedium,
         );
     return Align(
-      alignment: column.numeric ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: right ? Alignment.centerRight : Alignment.centerLeft,
       child: built,
     );
   }
