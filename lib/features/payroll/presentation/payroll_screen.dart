@@ -30,7 +30,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
   Widget build(BuildContext context) {
     final actor = ref.watch(authControllerProvider);
     final canManage = actor?.can(Perm.payrollManage) ?? false;
-    final revision = ref.watch(dataRevisionProvider);
+    ref.watch(dataRevisionProvider);
 
     return ModulePage(
       title: context.tr('payroll.title'),
@@ -44,10 +44,9 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
           ),
       ],
       child: FutureBuilder<List<PayrollRun>>(
-        key: ValueKey<int>(revision),
         future: ref.read(payrollRepositoryProvider).runs(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) return const LoadingState();
+          if (snapshot.isFirstLoad) return const LoadingState();
           if (snapshot.hasError) return ErrorState(message: describeError(context, snapshot.error!));
           final runs = snapshot.data ?? const <PayrollRun>[];
           if (runs.isEmpty) {
@@ -131,10 +130,10 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
 
   Widget _runItems(PayrollRun run) {
     return FutureBuilder<List<PayrollItem>>(
-      key: ValueKey<String>('items-${run.id}-${ref.watch(dataRevisionProvider)}'),
+      key: ValueKey<String>('items-${run.id}'),
       future: ref.read(payrollRepositoryProvider).items(run.id),
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) return const LoadingState();
+        if (snapshot.isFirstLoad) return const LoadingState();
         final items = snapshot.data ?? const <PayrollItem>[];
         if (items.isEmpty) return EmptyState(title: context.tr('payroll.empty'));
         return EdoraDataGrid<PayrollItem>(

@@ -9,6 +9,7 @@ import '../../../core/security/permissions.dart';
 import '../../../core/theme/edora_colors.dart';
 import '../../../shared/models/academic.dart';
 import '../../../shared/models/attendance.dart';
+import '../../../shared/widgets/leave_guard.dart';
 import '../../../shared/widgets/module_page.dart';
 import '../../../shared/widgets/primitives.dart';
 import '../../academics/presentation/academics_providers.dart';
@@ -28,19 +29,41 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   DateTime _date = DateTime.now();
   int? _sectionId;
   List<AttendanceEntry> _entries = const <AttendanceEntry>[];
+  List<AttendanceEntry> _loaded = const <AttendanceEntry>[];
+  int _sheetKey = 0;
   bool _loading = true;
   bool _saving = false;
   String? _error;
+  late final LeaveGuard _guard = ref.read(leaveGuardProvider);
 
   @override
   void initState() {
     super.initState();
+    _guard.hold(_mayLeaveSheet);
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
-  Future<void> _load() async {
+  @override
+  void dispose() {
+    _guard.release(_mayLeaveSheet);
+    super.dispose();
+  }
+
+  List<AttendanceEntry> get _unsaved => AttendanceEntry.changed(_loaded, _entries);
+
+  /// Asks before marks that were not saved yet are dropped.
+  Future<bool> _mayLeaveSheet() async =>
+      _unsaved.isEmpty ||
+      await showConfirmDialog(
+        context,
+        title: context.tr('misc.unsavedTitle'),
+        message: context.tr('misc.unsavedMessage'),
+        confirmLabel: context.tr('misc.discard'),
+      );
+
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      _loading = !quiet;
       _error = null;
     });
     try {
@@ -52,12 +75,12 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       } else {
         if (session == null) {
           setState(() {
-            _entries = const <AttendanceEntry>[];
+            _entries = _loaded = const <AttendanceEntry>[];
             _loading = false;
           });
           return;
         }
-        final sectionId = _sectionId ?? (ref.read(sectionOptionsProvider).valueOrNull ?? const <LookupOption>[]).firstOrNull?.id;
+        final sectionId = _sectionId ?? (await ref.read(sectionOptionsProvider.future)).firstOrNull?.id;
         _sectionId = sectionId;
         entries = sectionId == null
             ? const <AttendanceEntry>[]
@@ -65,7 +88,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       }
       if (!mounted) return;
       setState(() {
-        _entries = entries;
+        _entries = _loaded = entries;
         _loading = false;
       });
     } on Object catch (error) {
@@ -82,18 +105,22 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     if (actor == null) return;
     setState(() => _saving = true);
     try {
-      final marked = _entries.where((e) => e.status != null).toList(growable: false);
-      if (marked.isEmpty) {
+      if (!_entries.any((e) => e.isMarked)) {
         throw StateError('nothing marked');
       }
+      final marked = _unsaved;
       final repository = ref.read(attendanceRepositoryProvider);
-      if (_employees) {
+      if (marked.isEmpty) {
+        // Everything on the sheet is saved already.
+      } else if (_employees) {
         await repository.saveEmployeeAttendance(actor, date: _date, entries: marked, allowCorrection: true);
       } else {
         await repository.saveStudentAttendance(actor, date: _date, entries: marked, allowCorrection: true);
       }
       if (!mounted) return;
       showToast(context, context.tr('attendance.saved'));
+      await _load(quiet: true);
+      if (!mounted) return;
       bumpDataFrom(ref);
     } on Object catch (error) {
       if (!mounted) return;
@@ -107,6 +134,11 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   Widget build(BuildContext context) {
     final sections = ref.watch(sectionOptionsProvider).valueOrNull ?? const <LookupOption>[];
     final actor = ref.watch(authControllerProvider);
+    // Another device can change this sheet while it is open.
+    ref.listen(dataRevisionProvider, (_, __) {
+      if (!_loading && !_saving && _unsaved.isEmpty) _load(quiet: true);
+    });
+    final narrow = MediaQuery.sizeOf(context).width < ModulePage.narrowBelow;
     final markedCount = _entries.where((e) => e.status != null).length;
 
     return ModulePage(
@@ -136,7 +168,8 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
               ButtonSegment(value: true, label: Text(context.tr('attendance.employeesTab')), icon: const Icon(Icons.badge_outlined, size: 16)),
             ],
             selected: <bool>{_employees},
-            onSelectionChanged: (selection) {
+            onSelectionChanged: (selection) async {
+              if (!await _mayLeaveSheet() || !mounted) return;
               setState(() => _employees = selection.first);
               _load();
             },
@@ -149,7 +182,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                 firstDate: DateTime(2000),
                 lastDate: DateTime(2100),
               );
-              if (picked != null) {
+              if (picked != null && await _mayLeaveSheet() && mounted) {
                 setState(() => _date = picked);
                 _load();
               }
@@ -158,9 +191,10 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
             label: Text(context.fmt.date(_date)),
           ),
           if (!_employees)
-            SizedBox(
+            ToolbarField(
               width: 210,
               child: DropdownButtonFormField<int>(
+                key: ValueKey<int>(_sheetKey),
                 initialValue: _sectionId,
                 isExpanded: true,
                 decoration: InputDecoration(labelText: context.tr('attendance.selectSection'), isDense: true),
@@ -168,7 +202,10 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                   for (final section in sections)
                     DropdownMenuItem(value: section.id, child: Text(section.label, overflow: TextOverflow.ellipsis)),
                 ],
-                onChanged: (value) {
+                onChanged: (value) async {
+                  final leave = await _mayLeaveSheet();
+                  if (!mounted) return;
+                  if (!leave) return setState(() => _sheetKey++); // Shows the old choice again.
                   setState(() => _sectionId = value);
                   _load();
                 },
@@ -200,9 +237,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                             separatorBuilder: (context, index) => const Divider(height: 1),
                             itemBuilder: (context, index) {
                               final entry = _entries[index];
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 6),
-                                child: Row(
+                              final person = Row(
                                   children: <Widget>[
                                     SizedBox(
                                       width: 34,
@@ -230,9 +265,21 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                                         ],
                                       ),
                                     ),
-                                    _statusSelector(index, entry, actor),
+                                    if (!narrow) _statusSelector(index, entry, actor),
                                   ],
-                                ),
+                              );
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 6),
+                                child: narrow
+                                    ? Column(
+                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        children: <Widget>[
+                                          person,
+                                          const SizedBox(height: 6),
+                                          _statusSelector(index, entry, actor, wide: true),
+                                        ],
+                                      )
+                                    : person,
                               );
                             },
                           ),
@@ -244,7 +291,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                               OutlinedButton.icon(
                                 onPressed: () => setState(() {
                                   _entries = <AttendanceEntry>[
-                                    for (final entry in _entries) entry.copyWith(status: 'present'),
+                                    for (final entry in _entries) entry.isMarked ? entry : entry.copyWith(status: 'present'),
                                   ];
                                 }),
                                 icon: const Icon(Icons.done_all, size: 16),
@@ -265,12 +312,11 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     );
   }
 
-  Widget _statusSelector(int index, AttendanceEntry entry, AuthContext? actor) {
+  /// The four choices; [wide] spreads them over the row, for a thumb.
+  Widget _statusSelector(int index, AttendanceEntry entry, AuthContext? actor, {bool wide = false}) {
     const statuses = <String>['present', 'absent', 'late', 'leave'];
     final allowed = actor?.can(Perm.attendanceMark) ?? false;
-    return Wrap(
-      spacing: 4,
-      children: <Widget>[
+    final choices = <Widget>[
         for (final status in statuses)
           InkWell(
             borderRadius: BorderRadius.circular(6),
@@ -283,7 +329,8 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                     })
                 : null,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              alignment: wide ? Alignment.center : null,
+              padding: EdgeInsets.symmetric(horizontal: wide ? 2 : 9, vertical: wide ? 10 : 5),
               decoration: BoxDecoration(
                 color: entry.status == status
                     ? context.tokens.forStatus(status).withValues(alpha: 0.16)
@@ -301,6 +348,14 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
               ),
             ),
           ),
+    ];
+    if (!wide) return Wrap(spacing: 4, children: choices);
+    return Row(
+      children: <Widget>[
+        for (final (i, choice) in choices.indexed) ...<Widget>[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(child: choice),
+        ],
       ],
     );
   }

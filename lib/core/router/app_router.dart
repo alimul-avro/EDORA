@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -25,6 +27,7 @@ import '../../features/students/presentation/students_screen.dart';
 import '../../features/teachers/presentation/employees_screen.dart';
 import '../../features/timetable/presentation/timetable_screen.dart';
 import '../../shared/widgets/app_shell.dart';
+import '../../shared/widgets/leave_guard.dart';
 import '../security/permissions.dart';
 import '../services/bootstrap_scope.dart';
 import '../../features/authentication/presentation/auth_providers.dart';
@@ -64,6 +67,10 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.listen(authControllerProvider, (previous, next) => refresh.value++);
   ref.listen(needsSetupProvider, (previous, next) => refresh.value++);
   ref.onDispose(refresh.dispose);
+
+  // Who signed out can't go back to the sheet, so there is nothing to ask.
+  FutureOr<bool> mayLeave(BuildContext context, GoRouterState state) =>
+      ref.read(authControllerProvider) == null ? true : ref.read(leaveGuardProvider).mayLeave();
 
   return GoRouter(
     initialLocation: AppRoutes.dashboard,
@@ -111,13 +118,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/teachers', builder: (context, state) => const EmployeesScreen(teachersOnly: true)),
           GoRoute(path: '/staff', builder: (context, state) => const EmployeesScreen(teachersOnly: false)),
           GoRoute(path: '/academics', builder: (context, state) => const AcademicsScreen()),
-          GoRoute(path: '/attendance', builder: (context, state) => const AttendanceScreen()),
+          GoRoute(path: '/attendance', onExit: mayLeave, builder: (context, state) => const AttendanceScreen()),
           GoRoute(
             path: '/examinations',
             builder: (context, state) => const ExaminationsScreen(),
             routes: <RouteBase>[
               GoRoute(
                 path: ':id/marks',
+                onExit: mayLeave,
                 builder: (context, state) => MarksEntryScreen(
                   examId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
                 ),

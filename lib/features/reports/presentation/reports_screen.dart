@@ -103,7 +103,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         runSpacing: 8,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: <Widget>[
-          SizedBox(
+          ToolbarField(
             width: 210,
             child: DropdownButtonFormField<ReportKind>(
               initialValue: _kind,

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/localization/app_localizations.dart';
 import '../../core/providers.dart';
+import '../../core/app_version.dart';
 import '../../core/security/permissions.dart';
 import '../../core/theme/edora_colors.dart';
 import '../../features/academics/presentation/academics_providers.dart';
@@ -112,30 +113,38 @@ class AppShell extends ConsumerWidget {
         for (final entry in group.entries)
           if (const <String>['/dashboard', '/students', '/attendance', '/fees'].contains(entry.path)) entry,
     ];
-    return Scaffold(
-      body: content,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _bottomIndex(bottomEntries),
-        onDestinationSelected: (index) {
-          if (index == bottomEntries.length) {
-            _showMoreSheet(context, visibleGroups);
-          } else {
-            context.go(bottomEntries[index].path);
-          }
-        },
-        destinations: <Widget>[
-          for (final entry in bottomEntries)
+    // The Back key goes to the first screen before it closes the app.
+    final home = visibleGroups.firstOrNull?.entries.first.path ?? location;
+    return PopScope(
+      canPop: location == home,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) context.go(home);
+      },
+      child: Scaffold(
+        body: content,
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _bottomIndex(bottomEntries),
+          onDestinationSelected: (index) {
+            if (index == bottomEntries.length) {
+              _showMoreSheet(context, visibleGroups);
+            } else {
+              context.go(bottomEntries[index].path);
+            }
+          },
+          destinations: <Widget>[
+            for (final entry in bottomEntries)
+              NavigationDestination(
+                icon: Icon(entry.icon),
+                selectedIcon: Icon(entry.icon, color: EdoraColors.secondary),
+                label: context.tr(entry.labelKey),
+              ),
             NavigationDestination(
-              icon: Icon(entry.icon),
-              selectedIcon: Icon(entry.icon, color: EdoraColors.secondary),
-              label: context.tr(entry.labelKey),
+              icon: const Icon(Icons.menu),
+              selectedIcon: const Icon(Icons.menu, color: EdoraColors.secondary),
+              label: context.tr('nav.more'),
             ),
-          NavigationDestination(
-            icon: const Icon(Icons.menu),
-            selectedIcon: const Icon(Icons.menu, color: EdoraColors.secondary),
-            label: context.tr('nav.more'),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -144,7 +153,7 @@ class AppShell extends ConsumerWidget {
     for (var i = 0; i < entries.length; i++) {
       if (location.startsWith(entries[i].path)) return i;
     }
-    return 0;
+    return entries.length; // Every other screen is opened from "More".
   }
 
   void _showMoreSheet(BuildContext context, List<NavGroup> groups) {
@@ -303,7 +312,7 @@ class _Sidebar extends ConsumerWidget {
             child: Row(
               children: <Widget>[
                 const Text(
-                  'EDORA v1.0',
+                  'EDORA v$kAppVersion',
                   style: TextStyle(fontFamily: 'Inter', fontSize: 9.5, color: Color(0xFF66788F)),
                 ),
                 const Spacer(),
@@ -408,7 +417,7 @@ class _TopBar extends ConsumerWidget {
           if (narrow) ...<Widget>[
             const EdoraLogo(size: 26, variant: EdoraLogoVariant.symbol),
             const SizedBox(width: 8),
-            Flexible(
+            Expanded(
               child: Text(
                 _title(context, location),
                 maxLines: 1,
@@ -419,8 +428,8 @@ class _TopBar extends ConsumerWidget {
           ] else ...<Widget>[
             _SessionPicker(sessions: sessions, current: current),
             const SizedBox(width: 12),
+            const Spacer(),
           ],
-          const Spacer(),
           if (!narrow)
             SizedBox(
               width: 260,
@@ -449,28 +458,31 @@ class _TopBar extends ConsumerWidget {
             icon: const Icon(Icons.notifications_none_outlined, size: 20),
             tooltip: context.tr('nav.notices'),
           ),
-          IconButton(
-            onPressed: () => ref.read(settingsProvider.notifier).toggleTheme(),
-            icon: Icon(
-              settings.themeMode == ThemeMode.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              size: 20,
-            ),
-            tooltip: context.tr('settings.themeMode'),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                border: Border.all(color: tokens.border),
-                borderRadius: BorderRadius.circular(999),
+          // On a phone these two are in the menu behind the picture, so the title has room.
+          if (!narrow) ...<Widget>[
+            IconButton(
+              onPressed: () => ref.read(settingsProvider.notifier).toggleTheme(),
+              icon: Icon(
+                settings.themeMode == ThemeMode.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                size: 20,
               ),
-              child: Text(
-                settings.isBangla ? 'বাং' : 'EN',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(color: tokens.mutedText),
+              tooltip: context.tr('settings.themeMode'),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  border: Border.all(color: tokens.border),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  settings.isBangla ? 'বাং' : 'EN',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: tokens.mutedText),
+                ),
               ),
             ),
-          ),
+          ],
           PopupMenuButton<String>(
             tooltip: actor?.fullName ?? '',
             onSelected: (value) async {
@@ -479,6 +491,8 @@ class _TopBar extends ConsumerWidget {
                   await showProfileDialog(context, ref);
                 case 'password':
                   await showChangePasswordDialog(context, ref);
+                case 'theme':
+                  await ref.read(settingsProvider.notifier).toggleTheme();
                 case 'language':
                   await ref.read(settingsProvider.notifier).toggleLocale();
                 case 'backup':
@@ -499,6 +513,17 @@ class _TopBar extends ConsumerWidget {
             itemBuilder: (context) => <PopupMenuEntry<String>>[
               PopupMenuItem<String>(value: 'profile', child: Text(context.tr('auth.profile'))),
               PopupMenuItem<String>(value: 'password', child: Text(context.tr('auth.changePassword'))),
+              if (narrow)
+                PopupMenuItem<String>(
+                  value: 'theme',
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(child: Text(context.tr('settings.themeMode'))),
+                      const SizedBox(width: 12),
+                      Icon(settings.themeMode == ThemeMode.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, size: 18),
+                    ],
+                  ),
+                ),
               PopupMenuItem<String>(
                 value: 'language',
                 child: Text(settings.isBangla ? 'English' : 'বাংলা'),

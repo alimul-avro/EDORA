@@ -33,7 +33,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   Widget build(BuildContext context) {
     final actor = ref.watch(authControllerProvider);
     final canManage = actor?.can(Perm.expensesManage) ?? false;
-    final revision = ref.watch(dataRevisionProvider);
+    ref.watch(dataRevisionProvider);
 
     return ModulePage(
       title: context.tr('expenses.title'),
@@ -75,19 +75,16 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         ],
       ),
       child: FutureBuilder<_ExpenseData>(
-        key: ValueKey<String>('expenses-$revision-${_from.toIso8601String()}-${_to.toIso8601String()}'),
         future: _load(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) return const LoadingState();
+          if (snapshot.isFirstLoad) return const LoadingState();
           if (snapshot.hasError) return ErrorState(message: describeError(context, snapshot.error!), onRetry: _reload);
           final data = snapshot.data;
           if (data == null) return const SizedBox();
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
+              MetricStrip(
                 children: <Widget>[
                   MetricCard(
                     label: context.tr('expenses.thisMonth'),
@@ -111,6 +108,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                     ? EmptyState(title: context.tr('expenses.empty'), icon: Icons.receipt_long_outlined)
                     : EdoraDataGrid<Expense>(
                         rows: data.rows,
+                        cardTitle: 1,
                         rowActions: (expense) => <Widget>[
                           if (canManage)
                             IconButton(

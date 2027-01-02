@@ -30,10 +30,13 @@ class _AdmissionsScreenState extends ConsumerState<AdmissionsScreen> {
   Future<List<AdmissionApplication>> _load() =>
       ref.read(admissionsRepositoryProvider).list(status: _status);
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+        _future = _load();
+      });
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(dataRevisionProvider, (_, __) => _reload());
     final actor = ref.watch(authControllerProvider);
     final canManage = actor?.can(Perm.admissionsManage) ?? false;
     return ModulePage(
@@ -65,7 +68,7 @@ class _AdmissionsScreenState extends ConsumerState<AdmissionsScreen> {
       child: FutureBuilder<List<AdmissionApplication>>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) return const LoadingState();
+          if (snapshot.isFirstLoad) return const LoadingState();
           if (snapshot.hasError) {
             return ErrorState(message: describeError(context, snapshot.error!), onRetry: _reload);
           }

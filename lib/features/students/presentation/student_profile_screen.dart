@@ -45,16 +45,19 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
     );
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+        _future = _load();
+      });
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(dataRevisionProvider, (_, __) => _reload());
     final actor = ref.watch(authControllerProvider);
     return FutureBuilder<_ProfileData>(
       future: _future,
       builder: (context, snapshot) {
         final data = snapshot.data;
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (snapshot.isFirstLoad) {
           return const Center(child: LoadingState());
         }
         if (data?.student == null) {
@@ -74,6 +77,19 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
         final fmt = context.fmt;
         final tokens = context.tokens;
         final canManage = actor?.can(Perm.studentsManage) ?? false;
+        final narrow = MediaQuery.sizeOf(context).width < ModulePage.narrowBelow;
+        final outstanding = Column(
+          crossAxisAlignment: narrow ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+          children: <Widget>[
+            Text(context.tr('fees.outstanding'), style: Theme.of(context).textTheme.labelSmall),
+            Text(
+              fmt.money(data.outstanding),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: data.outstanding > 0 ? EdoraColors.error : EdoraColors.success,
+                  ),
+            ),
+          ],
+        );
 
         return DefaultTabController(
           length: 4,
@@ -116,8 +132,11 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
                           children: <Widget>[
                             Row(
                               children: <Widget>[
-                                Flexible(child: Text(student.fullName, style: Theme.of(context).textTheme.titleLarge)),
-                                const SizedBox(width: 8),
+                                // On a phone the page's title right above is the name already.
+                                if (!narrow) ...<Widget>[
+                                  Flexible(child: Text(student.fullName, style: Theme.of(context).textTheme.titleLarge)),
+                                  const SizedBox(width: 8),
+                                ],
                                 StatusBadge(status: student.status, dense: true),
                               ],
                             ),
@@ -130,21 +149,11 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
                               ].join(' · '),
                               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tokens.mutedText),
                             ),
+                            if (narrow) ...<Widget>[const SizedBox(height: 6), outstanding],
                           ],
                         ),
                       ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: <Widget>[
-                          Text(context.tr('fees.outstanding'), style: Theme.of(context).textTheme.labelSmall),
-                          Text(
-                            fmt.money(data.outstanding),
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  color: data.outstanding > 0 ? EdoraColors.error : EdoraColors.success,
-                                ),
-                          ),
-                        ],
-                      ),
+                      if (!narrow) outstanding,
                     ],
                   ),
                 ),
@@ -182,11 +191,15 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
   Widget _details(BuildContext context, _ProfileData data) {
     final student = data.student!;
     final fmt = context.fmt;
+    final narrow = MediaQuery.sizeOf(context).width < ModulePage.narrowBelow;
     return SingleChildScrollView(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Flex(
+        direction: narrow ? Axis.vertical : Axis.horizontal,
+        mainAxisSize: narrow ? MainAxisSize.min : MainAxisSize.max,
+        crossAxisAlignment: narrow ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
         children: <Widget>[
           Expanded(
+            flex: narrow ? 0 : 1,
             child: PanelCard(
               title: context.tr('students.personalInfo'),
               child: Column(
@@ -205,8 +218,9 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 12, height: 12),
           Expanded(
+            flex: narrow ? 0 : 1,
             child: PanelCard(
               title: context.tr('students.guardianInfo'),
               child: data.guardians.isEmpty
@@ -233,7 +247,7 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
                                     children: <Widget>[
                                       Row(
                                         children: <Widget>[
-                                          Text(guardian.fullName, style: Theme.of(context).textTheme.bodyMedium),
+                                          Flexible(child: Text(guardian.fullName, style: Theme.of(context).textTheme.bodyMedium)),
                                           if (guardian.isEmergency) ...<Widget>[
                                             const SizedBox(width: 6),
                                             const Icon(Icons.emergency_outlined, size: 13, color: EdoraColors.error),

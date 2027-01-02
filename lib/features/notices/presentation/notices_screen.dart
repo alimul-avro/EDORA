@@ -28,10 +28,13 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
 
   Future<List<Notice>> _load() => ref.read(noticesRepositoryProvider).list();
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+        _future = _load();
+      });
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(dataRevisionProvider, (_, __) => _reload());
     final actor = ref.watch(authControllerProvider);
     final canManage = actor?.can(Perm.noticesManage) ?? false;
     return ModulePage(
@@ -49,7 +52,7 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
       child: FutureBuilder<List<Notice>>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) return const LoadingState();
+          if (snapshot.isFirstLoad) return const LoadingState();
           if (snapshot.hasError) return ErrorState(message: describeError(context, snapshot.error!), onRetry: _reload);
           final notices = snapshot.data ?? const <Notice>[];
           if (notices.isEmpty) return EmptyState(title: context.tr('notices.empty'), icon: Icons.campaign_outlined);

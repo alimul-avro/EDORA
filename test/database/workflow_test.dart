@@ -257,6 +257,32 @@ void main() {
       expect(computed.single.position, 1);
     });
 
+    test("the marks sheet lists the examination's own class", () async {
+      final ids = await seedSchool();
+      final otherClass = await academics.saveClass(actor, name: 'Class 7', code: 'C7', levelOrder: 7);
+      final otherSection = await academics.saveSection(actor, classId: otherClass, name: 'A', capacity: 40);
+      await students.create(
+        actor,
+        StudentDraft(
+          fullName: 'Tanvir Hasan',
+          sessionId: ids.sessionId,
+          classId: otherClass,
+          sectionId: otherSection,
+          rollNo: 1,
+          admissionDate: DateTime(2026, 1, 2),
+        ),
+      );
+      Future<List<String>> names(int? classId) async {
+        final exam = await examinations.create(actor, name: 'Exam $classId', sessionId: ids.sessionId, classId: classId);
+        return <String>[
+          for (final s in (await examinations.marksSheet(examId: exam)).students) '${s.fullName}, ${s.classLabel}',
+        ];
+      }
+
+      expect(await names(ids.classId), <String>['Ayesha Rahman, Class 6 · A']);
+      expect(await names(null), <String>['Ayesha Rahman, Class 6 · A', 'Tanvir Hasan, Class 7 · A']);
+    });
+
     test('marks above the full mark are rejected', () async {
       final ids = await seedSchool();
       final examId = await examinations.create(actor, name: 'Mid Term', sessionId: ids.sessionId);

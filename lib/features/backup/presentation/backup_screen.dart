@@ -39,6 +39,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(dataRevisionProvider);
     final actor = ref.watch(authControllerProvider);
     return ModulePage(
       title: context.tr('backup.title'),
@@ -88,10 +89,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           const SizedBox(height: 12),
           Expanded(
             child: FutureBuilder<List<BackupRecord>>(
-              key: ValueKey<int>(ref.watch(dataRevisionProvider)),
               future: ref.read(backupServiceProvider).history(),
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) return const LoadingState();
+                if (snapshot.isFirstLoad) return const LoadingState();
                 final rows = snapshot.data ?? const <BackupRecord>[];
                 if (rows.isEmpty) return EmptyState(title: context.tr('backup.empty'), icon: Icons.cloud_off_outlined);
                 return EdoraDataGrid<BackupRecord>(

@@ -35,6 +35,22 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
   Future<List<StudentResult>>? _future;
   GradingTable _grading = GradingTable.fallback();
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openLatest());
+  }
+
+  /// Shows the newest examination that has marks right away instead of an empty page.
+  Future<void> _openLatest() async {
+    final exams = await ref.read(examsForResultsProvider.future);
+    if (!mounted || _examId != null) return;
+    final exam = exams.where((e) => e.resultCount > 0).firstOrNull ?? exams.firstOrNull;
+    if (exam == null) return;
+    _examId = exam.id;
+    await _compute();
+  }
+
   Future<void> _compute() async {
     final examId = _examId;
     if (examId == null) return;
@@ -47,6 +63,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(dataRevisionProvider, (_, __) => _compute());
     final exams = ref.watch(examsForResultsProvider).valueOrNull ?? const <Examination>[];
     final sections = ref.watch(sectionOptionsProvider).valueOrNull ?? const <LookupOption>[];
     final session = ref.watch(currentSessionProvider).valueOrNull;
@@ -65,7 +82,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
         spacing: 10,
         runSpacing: 8,
         children: <Widget>[
-          SizedBox(
+          ToolbarField(
             width: 240,
             child: DropdownButtonFormField<int>(
               initialValue: _examId,
@@ -81,8 +98,9 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
               },
             ),
           ),
-          SizedBox(
+          ToolbarField(
             width: 210,
+            share: 0.5,
             child: DropdownButtonFormField<int?>(
               initialValue: _sectionId,
               isExpanded: true,
@@ -114,7 +132,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
           : FutureBuilder<List<StudentResult>>(
               future: _future,
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) return const LoadingState();
+                if (snapshot.isFirstLoad) return const LoadingState();
                 if (snapshot.hasError) {
                   return ErrorState(message: describeError(context, snapshot.error!), onRetry: _compute);
                 }
@@ -125,9 +143,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
+                    MetricStrip(
                       children: <Widget>[
                         MetricCard(
                           label: context.tr('results.passRate'),
@@ -155,6 +171,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                     Expanded(
                       child: EdoraDataGrid<StudentResult>(
                         rows: results,
+                        cardTitle: 2,
                         rowActions: (result) => <Widget>[
                           IconButton(
                             tooltip: context.tr('results.reportCard'),

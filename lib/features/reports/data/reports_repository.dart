@@ -138,7 +138,7 @@ class ReportsRepository {
       LEFT JOIN classes c ON c.id = st.current_class_id
       LEFT JOIN sections sec ON sec.id = st.current_section_id
       WHERE a.date BETWEEN ? AND ?
-      ORDER BY a.date DESC, s.full_name LIMIT 1000
+      ORDER BY a.date DESC, s.full_name
       ''',
       <Object?>[Formatters.isoDate(start), Formatters.isoDate(end)],
     );

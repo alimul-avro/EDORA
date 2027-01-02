@@ -279,7 +279,7 @@ class DashboardScreen extends ConsumerWidget {
                             children: <Widget>[
                               Text(exam.name, style: Theme.of(context).textTheme.bodyMedium),
                               Text(
-                                '${exam.className ?? context.tr('label.all')} · ${exam.examTypeName ?? ''}',
+                                <String>[exam.className ?? context.tr('label.all'), if (exam.examTypeName?.isNotEmpty ?? false) exam.examTypeName!].join(' · '),
                                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                       color: context.tokens.mutedText,
                                     ),

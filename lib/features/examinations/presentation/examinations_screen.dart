@@ -32,10 +32,13 @@ class _ExaminationsScreenState extends ConsumerState<ExaminationsScreen> {
     return ref.read(examinationsRepositoryProvider).list(sessionId: session?.id);
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+        _future = _load();
+      });
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(dataRevisionProvider, (_, __) => _reload());
     final actor = ref.watch(authControllerProvider);
     final canManage = actor?.can(Perm.examsManage) ?? false;
     return ModulePage(
@@ -52,7 +55,7 @@ class _ExaminationsScreenState extends ConsumerState<ExaminationsScreen> {
       child: FutureBuilder<List<Examination>>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) return const LoadingState();
+          if (snapshot.isFirstLoad) return const LoadingState();
           if (snapshot.hasError) {
             return ErrorState(message: describeError(context, snapshot.error!), onRetry: _reload);
           }
@@ -62,6 +65,7 @@ class _ExaminationsScreenState extends ConsumerState<ExaminationsScreen> {
           }
           return EdoraDataGrid<Examination>(
             rows: exams,
+            actionsWidth: 148,
             rowActions: (exam) => <Widget>[
               IconButton(
                 icon: const Icon(Icons.list_alt_outlined, size: 17),

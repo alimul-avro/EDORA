@@ -88,14 +88,7 @@ class StudentsRepository {
   final AppDatabase _db;
   final AuditService _audit;
 
-  Future<List<Student>> list({
-    String? query,
-    String? status,
-    int? classId,
-    int? sectionId,
-    int limit = 500,
-    int offset = 0,
-  }) async {
+  (String, List<Object?>) _where({String? query, String? status, int? classId, int? sectionId}) {
     final clauses = <String>[];
     final args = <Object?>[];
     if (query != null && query.trim().isNotEmpty) {
@@ -115,18 +108,29 @@ class StudentsRepository {
       clauses.add('s.current_section_id = ?');
       args.add(sectionId);
     }
-    args.addAll(<Object?>[limit, offset]);
+    return (clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}', args);
+  }
+
+  /// How many students [list] would give without its limit.
+  Future<int> countOf({String? query, String? status, int? classId, int? sectionId}) {
+    final (where, args) = _where(query: query, status: status, classId: classId, sectionId: sectionId);
+    return _db.count('SELECT COUNT(*) FROM students s $where', args);
+  }
+
+  /// All students by default: a list or an export must not stop halfway without a word.
+  Future<List<Student>> list({String? query, String? status, int? classId, int? sectionId, int limit = -1}) async {
+    final (where, args) = _where(query: query, status: status, classId: classId, sectionId: sectionId);
     final rows = await _db.db.rawQuery(
       '''
       SELECT s.*, c.name AS class_name, sec.name AS section_name
       FROM students s
       LEFT JOIN classes c ON c.id = s.current_class_id
       LEFT JOIN sections sec ON sec.id = s.current_section_id
-      ${clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}'}
+      $where
       ORDER BY s.status = 'active' DESC, s.full_name COLLATE NOCASE
-      LIMIT ? OFFSET ?
+      LIMIT ?
       ''',
-      args,
+      <Object?>[...args, limit],
     );
     return rows.map(Student.fromMap).toList(growable: false);
   }

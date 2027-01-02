@@ -500,7 +500,7 @@ class _AuditTab extends ConsumerWidget {
     return FutureBuilder<List<AuditEntry>>(
       future: ref.read(auditServiceProvider).recent(limit: 150),
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) return const LoadingState();
+        if (snapshot.isFirstLoad) return const LoadingState();
         final rows = snapshot.data ?? const <AuditEntry>[];
         if (rows.isEmpty) return EmptyState(title: context.tr('label.auditLog'));
         return ListView.separated(
