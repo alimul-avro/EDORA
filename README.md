@@ -31,6 +31,49 @@
 
 ---
 
+<!-- tour:start (made from the release notes and the tour on alimul-avro.github.io, so edit it there) -->
+## What's new in v1.2.0
+
+- **Local sync.** Your own PCs and Android phones keep each other up to date over your Wi-Fi or network, encrypted, without internet or an account. It is off until you turn it on in Settings, and you allow each new device on both sides after comparing a 6-digit number.
+- **Stays connected.** Sync can go on in the tray on the PC and behind a quiet notification on the phone. You can turn this off.
+- **Internet access switch.** EDORA makes no connection until you allow it. You can turn it off again in Settings at any time, on Windows and Android. It contacts only GitHub, for updates only, and never sends your data.
+- **Update automatically.** If you allow it, EDORA looks for a new version once a day and installs it while you aren't using it: when you close it on Windows, and in the background on Android (on Wi-Fi only).
+- **Check for updates.** One button looks now, downloads the new version and shows what changed.
+- **Signed updates.** EDORA installs an update only when it is signed with the project's own key, and keeps the old version if anything goes wrong.
+- **Android app.** This is the first release with a ready APK.
+
+[Full release notes](https://github.com/alimul-avro/EDORA/releases/tag/v1.2.0)
+
+## Guided tour
+
+A whole school office in one offline app. **[Take the interactive tour](https://alimul-avro.github.io/projects/edora/)**
+
+*Pictures: design preview.*
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="https://alimul-avro.github.io/projects/edora/"><img src="https://alimul-avro.github.io/home/img/tour/edora-1-s.webp" width="100%" alt="EDORA: The school today" /></a>
+<p><strong>The school today.</strong> Students, attendance, collections and dues are on the first screen.<br />
+<strong>Watch the fees come in.</strong> The collection trend compares months, so gaps show early.</p>
+</td>
+<td width="50%" valign="top">
+<a href="https://alimul-avro.github.io/projects/edora/"><img src="https://alimul-avro.github.io/home/img/tour/edora-2-s.webp" width="100%" alt="EDORA: Every student, one list" /></a>
+<p><strong>Every student, one list.</strong> Search by name, ID or admission number, and filter by class, section and status.<br />
+<strong>Start in minutes.</strong> Import students from a CSV file, or add them one by one.<br />
+<strong>Everything has its place.</strong> Admissions, attendance, exams, results, timetable, fees and payroll sit in one menu.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="https://alimul-avro.github.io/projects/edora/"><img src="https://alimul-avro.github.io/home/img/tour/edora-3-s.webp" width="100%" alt="EDORA: The same design on a phone" /></a>
+<p><strong>The same design on a phone.</strong> Collecting a payment and issuing a receipt, as designed for Android.</p>
+</td>
+<td width="50%"></td>
+</tr>
+</table>
+<!-- tour:end -->
+
 ## Preview — UI concept mockups
 
 > These images are high-fidelity UI concept previews rendered from EDORA's brand system, fonts and real screen copy. They are not screenshots of the packaged app.
