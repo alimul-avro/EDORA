@@ -11,9 +11,13 @@ import 'package:edora/core/services/audit_service.dart';
 import 'package:edora/core/services/settings_service.dart';
 import 'package:edora/core/utils/app_exceptions.dart';
 import 'package:edora/features/academics/data/academics_repository.dart';
+import 'package:edora/features/attendance/data/attendance_repository.dart';
 import 'package:edora/features/authentication/data/auth_repository.dart';
+import 'package:edora/features/examinations/data/examinations_repository.dart';
 import 'package:edora/features/fees/data/fees_repository.dart';
 import 'package:edora/features/students/data/students_repository.dart';
+import 'package:edora/shared/models/attendance.dart';
+import 'package:edora/shared/models/examination.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -31,6 +35,8 @@ class _Device {
   late final AcademicsRepository academics = AcademicsRepository(db, audit);
   late final StudentsRepository students = StudentsRepository(db, audit);
   late final FeesRepository fees = FeesRepository(db, audit);
+  late final AttendanceRepository attendance = AttendanceRepository(db, audit);
+  late final ExaminationsRepository exams = ExaminationsRepository(db, audit);
 
   Future<void> open() async {
     // Not the one database that "in memory" would share.
@@ -87,6 +93,35 @@ class _Device {
         method: 'cash',
         paidOn: DateTime(2026, 7, 5),
         clientToken: '$phone $amount',
+      );
+
+  /// Marks attendance for 2 July as the attendance screen does: only what differs from [loaded].
+  Future<List<AttendanceEntry>> sheet() async => attendance.studentSheet(
+        sessionId: (await academics.currentSession())!.id,
+        sectionId: await id('sections', "name = 'A'"),
+        date: DateTime(2026, 7, 2),
+      );
+  Future<void> mark(List<AttendanceEntry> loaded, Map<String, String> statuses) async => attendance.saveStudentAttendance(
+        actor,
+        date: DateTime(2026, 7, 2),
+        entries: AttendanceEntry.changed(loaded, <AttendanceEntry>[
+          for (final e in loaded) e.copyWith(status: statuses[e.name]),
+        ]),
+        allowCorrection: true,
+      );
+  Future<Map<String, String?>> marked() async => <String, String?>{for (final e in await sheet()) e.name: e.status};
+
+  Future<void> grade(String subject, Map<String, double> marks) async => exams.saveMarks(
+        actor,
+        examId: await id('examinations', "name = 'First Term'"),
+        entries: <MarkEntry>[
+          for (final MapEntry(:key, :value) in marks.entries)
+            MarkEntry(
+              studentId: await id('students', "full_name = '$key'"),
+              subjectId: await id('subjects', "name = '$subject'"),
+              marks: value,
+            ),
+        ],
       );
 
   Future<void> close() async {
@@ -223,6 +258,73 @@ void main() {
     await consistent();
   });
 
+  test('several teachers work on their own phones, also offline, and nothing gets lost', () async {
+    final _Device second = _Device(true, pc.port);
+    await second.open();
+    addTearDown(second.close);
+    final List<_Device> all = <_Device>[pc, phone, second];
+    Future<void> everywhere(Future<bool> Function(_Device d) ok) async {
+      for (final _Device d in all) {
+        await _until(() => ok(d));
+      }
+    }
+
+    await pc.setup('admin', 'password1', 'High School');
+    await pc.school();
+    await pc.student('Ayesha', 1);
+    await pc.student('Tanvir', 2);
+    final int session = (await pc.academics.currentSession())!.id, c = await pc.id('classes', "name = 'Class 6'");
+    final int exam = await pc.exams.create(actor, name: 'First Term', sessionId: session, classId: c);
+    for (final String subject in <String>['Bangla', 'English']) {
+      await pc.exams.addSchedule(
+        actor,
+        examId: exam,
+        subjectId: await pc.academics.saveSubject(actor, name: subject, classId: c),
+        classId: c,
+        fullMark: 100,
+        passMark: 33,
+      );
+    }
+    await connect();
+    await second.sync.setOn(true);
+    await second.sync.look();
+    await second.sync.connect(second.sync.nearby.single, (_) async => true);
+    expect(pc.sync.devices, hasLength(2));
+    await everywhere((d) async => await d.count('exam_schedules') == 2 && await d.count('enrollments') == 2);
+
+    // Both teachers are away from the school's network.
+    await phone.sync.setOn(false);
+    await second.sync.setOn(false);
+    await phone.mark(await phone.sheet(), <String, String>{'Ayesha': 'present'});
+    await second.mark(await second.sheet(), <String, String>{'Tanvir': 'absent'});
+    await phone.grade('Bangla', <String, double>{'Ayesha': 80, 'Tanvir': 70});
+    await second.grade('English', <String, double>{'Ayesha': 60, 'Tanvir': 50});
+    await phone.student('Rafi', 3);
+    await second.student('Nila', 4);
+    await phone.sync.setOn(true);
+    await second.sync.setOn(true);
+    await everywhere((d) async => await d.count('students') == 4 && await d.count('enrollments') == 4 && await d.count('results') == 4);
+    await everywhere((d) async {
+      final Map<String, String?> m = await d.marked();
+      return m['Ayesha'] == 'present' && m['Tanvir'] == 'absent';
+    });
+    for (final _Device d in all) {
+      expect(await d.db.count('SELECT COUNT(DISTINCT student_uid) FROM students'), 4);
+      expect(await d.db.count('SELECT SUM(marks_obtained) FROM results'), 260);
+    }
+
+    // The second teacher corrects one student on a sheet from before the first one's correction.
+    final List<AttendanceEntry> old = await second.sheet();
+    await phone.mark(await phone.sheet(), <String, String>{'Ayesha': 'late'});
+    await everywhere((d) async => (await d.marked())['Ayesha'] == 'late');
+    await second.mark(old, <String, String>{'Tanvir': 'leave'});
+    await everywhere((d) async => (await d.marked())['Tanvir'] == 'leave');
+    for (final _Device d in all) {
+      expect((await d.marked())['Ayesha'], 'late');
+      expect(await d.db.raw('PRAGMA foreign_key_check'), isEmpty);
+      expect(await d.count('sync_pending'), 0);
+    }
+  });
   test('a phone stays connected in the background and tells what arrived', () async {
     await pc.setup('admin', 'password1', 'High School');
     await connect();
